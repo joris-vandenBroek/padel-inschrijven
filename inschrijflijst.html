@@ -887,12 +887,12 @@
       <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;">
         <div>
           <div style="font-size:11px;color:var(--ink-light);margin-bottom:4px;">Start</div>
-          <input id="etStartTijd" type="time"
+          <input id="etStartTijd" type="text" inputmode="numeric" maxlength="5" autocomplete="off" placeholder="19:30"
             style="width:100%;box-sizing:border-box;padding:10px 10px;border:2px solid var(--border);border-radius:10px;font-family:'DM Sans',sans-serif;font-size:15px;background:var(--bg);color:var(--ink);outline:none;" />
         </div>
         <div>
           <div style="font-size:11px;color:var(--ink-light);margin-bottom:4px;">Eind</div>
-          <input id="etEindTijd" type="time"
+          <input id="etEindTijd" type="text" inputmode="numeric" maxlength="5" autocomplete="off" placeholder="21:30"
             style="width:100%;box-sizing:border-box;padding:10px 10px;border:2px solid var(--border);border-radius:10px;font-family:'DM Sans',sans-serif;font-size:15px;background:var(--bg);color:var(--ink);outline:none;" />
         </div>
         <div>
@@ -936,9 +936,9 @@
           <input id="etBlokANaamEn" type="text" maxlength="60" autocomplete="off" placeholder="Label EN, e.g. Block 1"
             style="width:100%;box-sizing:border-box;padding:10px 14px;border:2px solid var(--border);border-radius:10px;font-family:'DM Sans',sans-serif;font-size:14px;background:var(--bg);color:var(--ink);outline:none;margin-bottom:6px;" />
           <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:6px;">
-            <input id="etBlokAStartTijd" type="time" placeholder="Start"
+            <input id="etBlokAStartTijd" type="text" inputmode="numeric" maxlength="5" autocomplete="off" placeholder="Start, bv. 09:00"
               style="width:100%;box-sizing:border-box;padding:10px 10px;border:2px solid var(--border);border-radius:10px;font-family:'DM Sans',sans-serif;font-size:14px;background:var(--bg);color:var(--ink);outline:none;" />
-            <input id="etBlokAEindTijd" type="time" placeholder="Eind"
+            <input id="etBlokAEindTijd" type="text" inputmode="numeric" maxlength="5" autocomplete="off" placeholder="Eind, bv. 11:30"
               style="width:100%;box-sizing:border-box;padding:10px 10px;border:2px solid var(--border);border-radius:10px;font-family:'DM Sans',sans-serif;font-size:14px;background:var(--bg);color:var(--ink);outline:none;" />
           </div>
           <input id="etBlokAMainSize" type="number" min="1" max="100" step="1" placeholder="Max plekken blok A"
@@ -951,9 +951,9 @@
           <input id="etBlokBNaamEn" type="text" maxlength="60" autocomplete="off" placeholder="Label EN, e.g. Block 2"
             style="width:100%;box-sizing:border-box;padding:10px 14px;border:2px solid var(--border);border-radius:10px;font-family:'DM Sans',sans-serif;font-size:14px;background:var(--bg);color:var(--ink);outline:none;margin-bottom:6px;" />
           <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:6px;">
-            <input id="etBlokBStartTijd" type="time" placeholder="Start"
+            <input id="etBlokBStartTijd" type="text" inputmode="numeric" maxlength="5" autocomplete="off" placeholder="Start, bv. 11:30"
               style="width:100%;box-sizing:border-box;padding:10px 10px;border:2px solid var(--border);border-radius:10px;font-family:'DM Sans',sans-serif;font-size:14px;background:var(--bg);color:var(--ink);outline:none;" />
-            <input id="etBlokBEindTijd" type="time" placeholder="Eind"
+            <input id="etBlokBEindTijd" type="text" inputmode="numeric" maxlength="5" autocomplete="off" placeholder="Eind, bv. 12:00"
               style="width:100%;box-sizing:border-box;padding:10px 10px;border:2px solid var(--border);border-radius:10px;font-family:'DM Sans',sans-serif;font-size:14px;background:var(--bg);color:var(--ink);outline:none;" />
           </div>
           <input id="etBlokBMainSize" type="number" min="1" max="100" step="1" placeholder="Max plekken blok B"
@@ -3082,10 +3082,10 @@ function toTimeInput(t) {
 }
 
 function fromTimeInput(val) {
-  // "09:00" → "9:00", "10:30" stays "10:30"
-  if (!val) return "";
-  const [h, m] = val.split(":");
-  return `${parseInt(h)}:${m}`;
+  // 24-uurs invoer: "09:00" → "9:00", "10:30" stays "10:30", "19.30" → "19:30".
+  // Ongeldige invoer geeft "" (zelfde als leeg).
+  const mt = String(val || "").trim().match(/^([01]?\d|2[0-3])[:.]([0-5]\d)$/);
+  return mt ? `${parseInt(mt[1], 10)}:${mt[2]}` : "";
 }
 
 function toggleVerloopTip() {
@@ -3156,6 +3156,10 @@ function slaEventTypeOp() {
 
   const startTijd = startRaw;
   const eindTijd  = eindRaw;
+  if (document.getElementById("etSport").value !== "split" && (!startTijd || !eindTijd)) {
+    showToast(lang === "en" ? "⚠️ Enter start and end time as HH:MM (24h)" : "⚠️ Vul start- en eindtijd in als UU:MM (24 uur)");
+    return;
+  }
 
   // ID: nieuw = slug van NL naam, bestaand = zelfde houden
   const sport    = document.getElementById("etSport").value;
