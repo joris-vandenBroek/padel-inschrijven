@@ -2034,6 +2034,11 @@ function tijdenOverlappen(a, b) {
 
 // Lijsten van een padelblokken-event: padel blok 1 (pa), padel blok 2 (pb) en tennis.
 function padelblokkenSpecs(ec) {
+  // Standaardwaarden voor als het event de blokken niet (meer) heeft, bv. na terugzetten naar "beide":
+  // sessies in het nieuwe formaat moeten dan nog steeds leesbaar blijven.
+  const blokA = ec.blokA || { label: { nl: "Padel blok 1", en: "Padel block 1" }, mainSize: 4, reserveSize: 2, startTijd: "19:30", eindTijd: "20:30" };
+  const blokB = ec.blokB || { label: { nl: "Padel blok 2", en: "Padel block 2" }, mainSize: 4, reserveSize: 2, startTijd: "20:30", eindTijd: "21:30" };
+  const tennis = ec.tennis || { startTijd: "20:00", eindTijd: "21:30" };
   const blok = (key, b) => ({
     key, sport: "padel", label: b.label,
     mainKey: `main_${key}`, reserveKey: `reserve_${key}`,
@@ -2041,13 +2046,13 @@ function padelblokkenSpecs(ec) {
     start: b.startTijd, eind: b.eindTijd,
   });
   return [
-    blok("pa", ec.blokA),
-    blok("pb", ec.blokB),
+    blok("pa", blokA),
+    blok("pb", blokB),
     {
       key: "tennis", sport: "tennis", label: { nl: "Tennis", en: "Tennis" },
       mainKey: "main_tennis", reserveKey: "reserve_tennis",
       mainSize: ec.mainSize, reserveSize: ec.reserveSize,
-      start: ec.tennis?.startTijd, eind: ec.tennis?.eindTijd,
+      start: tennis.startTijd, eind: tennis.eindTijd,
     },
   ];
 }
@@ -2055,9 +2060,9 @@ function padelblokkenSpecs(ec) {
 // Maten van een lijst: padelblokken kent per blok eigen maten, alle andere lijsten (ook oud-formaat
 // padel/tennis van een padelblokken-event) gebruiken mainSize/reserveSize van het event.
 function lijstGrootteVoor(ec, sport) {
-  if (ec.sport === "padelblokken" && (sport === "pa" || sport === "pb")) {
-    const b = sport === "pa" ? ec.blokA : ec.blokB;
-    return { mainSize: b.mainSize, reserveSize: b.reserveSize };
+  if (sport === "pa" || sport === "pb") {
+    const spec = padelblokkenSpecs(ec).find(x => x.key === sport);
+    return { mainSize: spec.mainSize, reserveSize: spec.reserveSize };
   }
   return { mainSize: ec.mainSize, reserveSize: ec.reserveSize };
 }
@@ -2073,14 +2078,67 @@ function overlapConflict(session, naam, key, specs) {
       && (s.key === key || tijdenOverlappen(s, doel));
   }) || null;
 }
+// Welk formaat heeft deze sessie? Het sessieformaat wint van de instelling van het event, zodat
+// lijsten leesbaar blijven als het event van beide naar padelblokken (of terug) wordt omgezet.
+function sessieModus(sport, session) {
+  if (sport === "beide" || sport === "padelblokken") {
+    if (session?.main_pa !== undefined) return "padelblokken";
+    if (session?.main_padel !== undefined) return "beide";
+  }
+  return sport;
+}
+
+function shiftUp(obj, fromIdx, size) {
+  const result = Object.assign({}, obj);
+  for (let i = fromIdx; i < size - 1; i++) {
+    result[i] = result[i + 1] || "";
+  }
+  if (size > 0) result[size - 1] = "";
+  return result;
+}
+
+// Verwijdert plek `idx` uit de hoofd- of reservelijst en schuift de eerste reserve door. De reserve
+// wordt geschoven over minstens het aantal bestaande plekken, want beheerders kunnen boven
+// reserveSize toevoegen; schuiven over reserveSize alleen haalt dan de verkeerde persoon weg.
+function verwijderUitLijst(session, { mainKey, reserveKey, listType, idx, mainSize, reserveSize }) {
+  const resGrootte = () => Math.max(reserveSize, Object.keys(session[reserveKey] || {}).length);
+  const leeg = v => !v || !v.trim();
+  const opVolgorde = obj => Object.keys(obj || {}).sort((a, b) => +a - +b);
+  if (listType === "main") {
+    session[mainKey] = shiftUp(session[mainKey], idx, mainSize);
+    const eersteR = opVolgorde(session[reserveKey]).find(k => !leeg(session[reserveKey][k]));
+    if (eersteR !== undefined) {
+      const leegM = opVolgorde(session[mainKey]).find(k => leeg(session[mainKey][k]));
+      if (leegM !== undefined) {
+        session[mainKey][leegM] = session[reserveKey][eersteR];
+        session[reserveKey] = shiftUp(session[reserveKey], +eersteR, resGrootte());
+      }
+    }
+  } else {
+    session[reserveKey] = shiftUp(session[reserveKey], idx, resGrootte());
+  }
+  return session;
+}
+
+// Zet `naam` op de eerste vrije hoofdplek, anders op de eerste vrije reserveplek; null als alles vol is.
+// Ontbrekende lijsten (bv. na het verhogen van een reservegrootte) worden aangemaakt.
+function plaatsInLijst(session, mainKey, reserveKey, naam, mainSize, reserveSize) {
+  const leeg = v => !v || !v.trim();
+  if (!session[mainKey]) session[mainKey] = {};
+  for (let i = 0; i < mainSize; i++) {
+    if (leeg(session[mainKey][i])) { session[mainKey][i] = naam; return session; }
+  }
+  if (!session[reserveKey]) session[reserveKey] = {};
+  for (let i = 0; i < reserveSize; i++) {
+    if (leeg(session[reserveKey][i])) { session[reserveKey][i] = naam; return session; }
+  }
+  return null;
+}
 // ═══ EINDE PADELBLOKKEN-HELPERS ═══
 function lijstGrootte(sport) { return lijstGrootteVoor(eventConfig, sport); }
 
-function isBeideSport() {
-  return eventConfig.sport === "beide"
-    || (eventConfig.sport === "padelblokken" && currentSession?.main_padel !== undefined);
-}
-function isPadelblokkenSport() { return eventConfig.sport === "padelblokken" && !isBeideSport(); }
+function isBeideSport() { return sessieModus(eventConfig.sport, currentSession) === "beide"; }
+function isPadelblokkenSport() { return sessieModus(eventConfig.sport, currentSession) === "padelblokken"; }
 
 function render() {
   if (!currentSession) return;
@@ -2772,16 +2830,8 @@ function doJoinTransaction(sport) {
   const maat = lijstGrootte(sport);
   db.ref(`sessies/${currentDate}`).transaction(session => {
     if (!session) return;
-    for (let i = 0; i < maat.mainSize; i++) {
-      if (!session[mainKey][i] || !session[mainKey][i].trim()) {
-        session[mainKey][i] = identity; return session;
-      }
-    }
-    for (let i = 0; i < maat.reserveSize; i++) {
-      if (!session[reserveKey][i] || !session[reserveKey][i].trim()) {
-        session[reserveKey][i] = identity; return session;
-      }
-    }
+    // undefined (niet null) laat Firebase de transactie afbreken
+    return plaatsInLijst(session, mainKey, reserveKey, identity, maat.mainSize, maat.reserveSize) || undefined;
   }, (error, committed, snapshot) => {
     if (error)      { showToast(t("foutInschrijven")); return; }
     if (!committed) { showToast(t("geenPlek")); return; }
@@ -2818,24 +2868,8 @@ function doRemoveTransaction(naam, listType, fromIdx, sport) {
   const maat = lijstGrootte(sport);
   db.ref(`sessies/${currentDate}`).transaction(session => {
     if (!session) return;
-    if (listType === "main") {
-      session[mainKey] = shiftUp(session[mainKey], fromIdx, maat.mainSize);
-      const eersteRKey = Object.keys(session[reserveKey] || {})
-        .sort((a, b) => +a - +b)
-        .find(k => session[reserveKey][k] && session[reserveKey][k].trim());
-      if (eersteRKey !== undefined) {
-        const leegMKey = Object.keys(session[mainKey])
-          .sort((a, b) => +a - +b)
-          .find(k => !session[mainKey][k] || !session[mainKey][k].trim());
-        if (leegMKey !== undefined) {
-          session[mainKey][leegMKey] = session[reserveKey][eersteRKey];
-          session[reserveKey] = shiftUp(session[reserveKey], +eersteRKey, maat.reserveSize);
-        }
-      }
-    } else {
-      session[reserveKey] = shiftUp(session[reserveKey], fromIdx, maat.reserveSize);
-    }
-    return session;
+    return verwijderUitLijst(session, { mainKey, reserveKey, listType, idx: fromIdx,
+      mainSize: maat.mainSize, reserveSize: maat.reserveSize });
   }, (error, committed, snapshot) => {
     if (committed) {
       const door = isAdmin ? adminNaam : naam;
@@ -2855,15 +2889,6 @@ function doRemoveTransaction(naam, listType, fromIdx, sport) {
       showToast(t("uitgeschreven", { naam }));
     }
   });
-}
-
-function shiftUp(obj, fromIdx, size) {
-  const result = Object.assign({}, obj);
-  for (let i = fromIdx; i < size - 1; i++) {
-    result[i] = result[i + 1] || "";
-  }
-  result[size - 1] = "";
-  return result;
 }
 
 function shiftUpDynamic(obj, fromIdx) {

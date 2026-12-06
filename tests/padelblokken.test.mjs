@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { laadHelpers } from "./laad-helpers.mjs";
 
-const { tijdNaarMinuten, tijdenOverlappen, padelblokkenSpecs, overlapConflict, lijstGrootteVoor } = laadHelpers();
+const { tijdNaarMinuten, tijdenOverlappen, padelblokkenSpecs, overlapConflict, lijstGrootteVoor, shiftUp, verwijderUitLijst, plaatsInLijst, sessieModus } = laadHelpers();
 
 const ec = {
   sport: "padelblokken", mainSize: 8, reserveSize: 0,
@@ -72,4 +72,70 @@ test("lijstGrootteVoor valt voor oude sporten terug op mainSize/reserveSize van 
   assert.deepEqual(lijstGrootteVoor(beide, "padel"), { mainSize: 8, reserveSize: 3 });
   assert.deepEqual(lijstGrootteVoor(beide, null), { mainSize: 8, reserveSize: 3 });
   assert.deepEqual(lijstGrootteVoor(ec, "padel"), { mainSize: 8, reserveSize: 0 });
+});
+
+const vals = o => Object.values(o);
+const maten = { mainKey: "main_pa", reserveKey: "reserve_pa", mainSize: 4, reserveSize: 2 };
+
+test("uitschrijven uit reserve met 3 reserves (admin-toevoeging) haalt de juiste persoon weg", () => {
+  const s = { main_pa: ["a", "b", "c", "d"], reserve_pa: ["A", "B", "C"] };
+  verwijderUitLijst(s, { ...maten, listType: "reserve", idx: 2 });
+  assert.deepEqual(vals(s.reserve_pa), ["A", "B", ""]);
+});
+
+test("doorschuiven bij 3 reserves laat geen gat in de reserve achter", () => {
+  const s = { main_pa: ["a", "b", "c", "d"], reserve_pa: ["A", "B", "C"] };
+  verwijderUitLijst(s, { ...maten, listType: "main", idx: 0 });
+  assert.deepEqual(vals(s.main_pa), ["b", "c", "d", "A"]);
+  assert.deepEqual(vals(s.reserve_pa), ["B", "C", ""]);
+});
+
+test("tennis zonder reserveruimte: admin-reserve is te verwijderen en staat na doorschuiven niet dubbel", () => {
+  const t = { mainKey: "main_tennis", reserveKey: "reserve_tennis", mainSize: 2, reserveSize: 0 };
+  const a = { main_tennis: ["x", "y"], reserve_tennis: ["R"] };
+  verwijderUitLijst(a, { ...t, listType: "reserve", idx: 0 });
+  assert.deepEqual(vals(a.reserve_tennis), [""]);
+  const b = { main_tennis: ["x", "y"], reserve_tennis: ["R"] };
+  verwijderUitLijst(b, { ...t, listType: "main", idx: 0 });
+  assert.deepEqual(vals(b.main_tennis), ["y", "R"]);
+  assert.deepEqual(vals(b.reserve_tennis), [""]);
+});
+
+test("shiftUp met size 0 maakt geen sleutel -1", () => {
+  assert.deepEqual(Object.keys(shiftUp({}, 0, 0)), []);
+});
+
+test("plaatsInLijst maakt een ontbrekende reservelijst aan als de hoofdlijst vol is", () => {
+  const s = { main_pa: ["a", "b", "c", "d"] };
+  assert.notEqual(plaatsInLijst(s, "main_pa", "reserve_pa", "N", 4, 2), null);
+  assert.equal(s.reserve_pa[0], "N");
+});
+
+test("plaatsInLijst maakt een ontbrekende hoofdlijst aan", () => {
+  const s = {};
+  plaatsInLijst(s, "main_pa", "reserve_pa", "N", 4, 2);
+  assert.equal(s.main_pa[0], "N");
+});
+
+test("plaatsInLijst geeft null als alles vol is", () => {
+  const s = { main_pa: ["a", "b", "c", "d"], reserve_pa: ["A", "B"] };
+  assert.equal(plaatsInLijst(s, "main_pa", "reserve_pa", "N", 4, 2), null);
+});
+
+test("sessieModus volgt het formaat van de sessie, ook als het event is teruggezet naar beide", () => {
+  assert.equal(sessieModus("beide", { main_pa: [] }), "padelblokken");
+  assert.equal(sessieModus("padelblokken", { main_padel: [] }), "beide");
+  assert.equal(sessieModus("padelblokken", undefined), "padelblokken");
+  assert.equal(sessieModus("beide", undefined), "beide");
+  assert.equal(sessieModus("split", { main_pa: [] }), "split");
+});
+
+test("padelblokkenSpecs valt terug op standaardblokken als het event ze niet (meer) heeft", () => {
+  const specs = padelblokkenSpecs({ sport: "beide", mainSize: 8, reserveSize: 0 });
+  assert.deepEqual(specs.map(x => [x.key, x.mainSize, x.reserveSize, x.start, x.eind]),
+    [["pa", 4, 2, "19:30", "20:30"], ["pb", 4, 2, "20:30", "21:30"], ["tennis", 8, 0, "20:00", "21:30"]]);
+});
+
+test("lijstGrootteVoor kent pa/pb ook als het event niet (meer) padelblokken is", () => {
+  assert.deepEqual(lijstGrootteVoor({ sport: "beide", mainSize: 8, reserveSize: 0 }, "pa"), { mainSize: 4, reserveSize: 2 });
 });
