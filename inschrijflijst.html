@@ -927,7 +927,47 @@
         <option value="tennis">🎾 Tennis</option>
         <option value="beide">🎾 Padel &amp; Tennis</option>
         <option value="split">🎾 Padel (gesplitst in 2 tijdvakken)</option>
+        <option value="padelblokken">🎾 Padel in 2 blokken &amp; Tennis</option>
       </select>
+      <div id="etPadelblokkenVelden" style="display:none;flex-direction:column;gap:10px;margin-top:12px;">
+        <div>
+          <div style="font-size:11px;font-weight:600;color:var(--ink-light);margin-bottom:6px;">Padel blok 1</div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:6px;">
+            <input id="etPbANaamNl" type="text" maxlength="60" autocomplete="off" placeholder="Label NL" style="width:100%;box-sizing:border-box;padding:10px 10px;border:2px solid var(--border);border-radius:10px;font-family:'DM Sans',sans-serif;font-size:14px;background:var(--bg);color:var(--ink);outline:none;" />
+            <input id="etPbANaamEn" type="text" maxlength="60" autocomplete="off" placeholder="Label EN" style="width:100%;box-sizing:border-box;padding:10px 10px;border:2px solid var(--border);border-radius:10px;font-family:'DM Sans',sans-serif;font-size:14px;background:var(--bg);color:var(--ink);outline:none;" />
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:6px;">
+            <input id="etPbAStart" type="text" inputmode="numeric" maxlength="5" autocomplete="off" placeholder="Start, bv. 19:30" style="width:100%;box-sizing:border-box;padding:10px 10px;border:2px solid var(--border);border-radius:10px;font-family:'DM Sans',sans-serif;font-size:14px;background:var(--bg);color:var(--ink);outline:none;" />
+            <input id="etPbAEind" type="text" inputmode="numeric" maxlength="5" autocomplete="off" placeholder="Eind, bv. 20:30" style="width:100%;box-sizing:border-box;padding:10px 10px;border:2px solid var(--border);border-radius:10px;font-family:'DM Sans',sans-serif;font-size:14px;background:var(--bg);color:var(--ink);outline:none;" />
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">
+            <input id="etPbAMain" type="number" min="1" max="100" step="1" placeholder="Max deelnemers" style="width:100%;box-sizing:border-box;padding:10px 10px;border:2px solid var(--border);border-radius:10px;font-family:'DM Sans',sans-serif;font-size:14px;background:var(--bg);color:var(--ink);outline:none;" />
+            <input id="etPbAReserve" type="number" min="0" max="20" step="1" placeholder="Max reserve" style="width:100%;box-sizing:border-box;padding:10px 10px;border:2px solid var(--border);border-radius:10px;font-family:'DM Sans',sans-serif;font-size:14px;background:var(--bg);color:var(--ink);outline:none;" />
+          </div>
+        </div>
+        <div>
+          <div style="font-size:11px;font-weight:600;color:var(--ink-light);margin-bottom:6px;">Padel blok 2</div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:6px;">
+            <input id="etPbBNaamNl" type="text" maxlength="60" autocomplete="off" placeholder="Label NL" style="width:100%;box-sizing:border-box;padding:10px 10px;border:2px solid var(--border);border-radius:10px;font-family:'DM Sans',sans-serif;font-size:14px;background:var(--bg);color:var(--ink);outline:none;" />
+            <input id="etPbBNaamEn" type="text" maxlength="60" autocomplete="off" placeholder="Label EN" style="width:100%;box-sizing:border-box;padding:10px 10px;border:2px solid var(--border);border-radius:10px;font-family:'DM Sans',sans-serif;font-size:14px;background:var(--bg);color:var(--ink);outline:none;" />
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:6px;">
+            <input id="etPbBStart" type="text" inputmode="numeric" maxlength="5" autocomplete="off" placeholder="Start, bv. 20:30" style="width:100%;box-sizing:border-box;padding:10px 10px;border:2px solid var(--border);border-radius:10px;font-family:'DM Sans',sans-serif;font-size:14px;background:var(--bg);color:var(--ink);outline:none;" />
+            <input id="etPbBEind" type="text" inputmode="numeric" maxlength="5" autocomplete="off" placeholder="Eind, bv. 21:30" style="width:100%;box-sizing:border-box;padding:10px 10px;border:2px solid var(--border);border-radius:10px;font-family:'DM Sans',sans-serif;font-size:14px;background:var(--bg);color:var(--ink);outline:none;" />
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">
+            <input id="etPbBMain" type="number" min="1" max="100" step="1" placeholder="Max deelnemers" style="width:100%;box-sizing:border-box;padding:10px 10px;border:2px solid var(--border);border-radius:10px;font-family:'DM Sans',sans-serif;font-size:14px;background:var(--bg);color:var(--ink);outline:none;" />
+            <input id="etPbBReserve" type="number" min="0" max="20" step="1" placeholder="Max reserve" style="width:100%;box-sizing:border-box;padding:10px 10px;border:2px solid var(--border);border-radius:10px;font-family:'DM Sans',sans-serif;font-size:14px;background:var(--bg);color:var(--ink);outline:none;" />
+          </div>
+        </div>
+        <div>
+          <div style="font-size:11px;font-weight:600;color:var(--ink-light);margin-bottom:6px;">Tennis (aantallen: zie Max deelnemers/reserve hierboven)</div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">
+            <input id="etPbTennisStart" type="text" inputmode="numeric" maxlength="5" autocomplete="off" placeholder="Start, bv. 20:00" style="width:100%;box-sizing:border-box;padding:10px 10px;border:2px solid var(--border);border-radius:10px;font-family:'DM Sans',sans-serif;font-size:14px;background:var(--bg);color:var(--ink);outline:none;" />
+            <input id="etPbTennisEind" type="text" inputmode="numeric" maxlength="5" autocomplete="off" placeholder="Eind, bv. 21:30" style="width:100%;box-sizing:border-box;padding:10px 10px;border:2px solid var(--border);border-radius:10px;font-family:'DM Sans',sans-serif;font-size:14px;background:var(--bg);color:var(--ink);outline:none;" />
+          </div>
+        </div>
+      </div>
       <div id="etSplitVelden" style="display:none;flex-direction:column;gap:10px;margin-top:12px;">
         <div>
           <div style="font-size:11px;font-weight:600;color:var(--ink-light);margin-bottom:6px;">Blok A</div>
@@ -3098,7 +3138,9 @@ function renderEventTypeLijst() {
     row.style.cssText = "display:flex;align-items:center;gap:8px;padding:8px 10px;background:var(--card);border:1px solid var(--border);border-radius:10px;";
     const naam = document.createElement("span");
     naam.style.cssText = "flex:1;font-size:14px;";
-    const maxTekst = et.sport === "split" ? `max ${et.blokA?.mainSize} + ${et.blokB?.mainSize}` : `max ${et.mainSize}`;
+    const maxTekst = et.sport === "split" ? `max ${et.blokA?.mainSize} + ${et.blokB?.mainSize}`
+      : et.sport === "padelblokken" ? `max ${et.blokA?.mainSize} + ${et.blokB?.mainSize} padel, ${et.mainSize} tennis`
+      : `max ${et.mainSize}`;
     const etTijdStart = (et.sport === "split" && et.blokA?.startTijd) ? et.blokA.startTijd : et.startTijd;
     const etTijdEind  = (et.sport === "split" && et.blokB?.eindTijd)  ? et.blokB.eindTijd  : et.eindTijd;
     naam.textContent = `${et.label[lang] || et.label.nl} · ${DAGNAMEN[lang][et.dag]} · ${etTijdStart}–${etTijdEind} · ${maxTekst}`;
@@ -3142,9 +3184,11 @@ function toggleVerloopTip() {
 }
 
 function toggleEtSportVelden() {
-  const split = document.getElementById("etSport").value === "split";
+  const sport = document.getElementById("etSport").value;
+  const split = sport === "split";
   document.getElementById("etCapaciteitGrid").style.display = split ? "none" : "grid";
   document.getElementById("etSplitVelden").style.display = split ? "flex" : "none";
+  document.getElementById("etPadelblokkenVelden").style.display = sport === "padelblokken" ? "flex" : "none";
 }
 
 function openEventTypeForm(id) {
@@ -3170,6 +3214,21 @@ function openEventTypeForm(id) {
   document.getElementById("etBlokBStartTijd").value = toTimeInput(et?.blokB?.startTijd || "");
   document.getElementById("etBlokBEindTijd").value  = toTimeInput(et?.blokB?.eindTijd  || "");
   document.getElementById("etBlokBMainSize").value  = et?.blokB?.mainSize || 12;
+
+  // Padelblokken: standaardwaarden als het event nog geen blokken heeft (bv. bij omzetten van "beide")
+  const pbA = (et?.sport === "padelblokken" && et.blokA?.label) ? et.blokA : { label: { nl: "Padel blok 1", en: "Padel block 1" }, mainSize: 4, reserveSize: 2, startTijd: "19:30", eindTijd: "20:30" };
+  const pbB = (et?.sport === "padelblokken" && et.blokB?.label) ? et.blokB : { label: { nl: "Padel blok 2", en: "Padel block 2" }, mainSize: 4, reserveSize: 2, startTijd: "20:30", eindTijd: "21:30" };
+  const pbT = et?.tennis || { startTijd: "20:00", eindTijd: "21:30" };
+  [["A", pbA], ["B", pbB]].forEach(([k, b]) => {
+    document.getElementById(`etPb${k}NaamNl`).value  = b.label?.nl || "";
+    document.getElementById(`etPb${k}NaamEn`).value  = b.label?.en || "";
+    document.getElementById(`etPb${k}Start`).value   = toTimeInput(b.startTijd || "");
+    document.getElementById(`etPb${k}Eind`).value    = toTimeInput(b.eindTijd  || "");
+    document.getElementById(`etPb${k}Main`).value    = b.mainSize ?? 4;
+    document.getElementById(`etPb${k}Reserve`).value = b.reserveSize ?? 2;
+  });
+  document.getElementById("etPbTennisStart").value = toTimeInput(pbT.startTijd || "");
+  document.getElementById("etPbTennisEind").value  = toTimeInput(pbT.eindTijd  || "");
 
   // Dag dropdown vullen
   const dagSel = document.getElementById("etDag");
@@ -3235,10 +3294,33 @@ function slaEventTypeOp() {
     if (blokBEind)  et.blokB.eindTijd  = blokBEind;
     delete et.mainSize;
     delete et.reserveSize;
+  } else if (sport === "padelblokken") {
+    const lees = k => ({
+      label: { nl: document.getElementById(`etPb${k}NaamNl`).value.trim(), en: document.getElementById(`etPb${k}NaamEn`).value.trim() },
+      mainSize:    parseInt(document.getElementById(`etPb${k}Main`).value),
+      reserveSize: parseInt(document.getElementById(`etPb${k}Reserve`).value),
+      startTijd: fromTimeInput(document.getElementById(`etPb${k}Start`).value),
+      eindTijd:  fromTimeInput(document.getElementById(`etPb${k}Eind`).value),
+    });
+    const blokA = lees("A"), blokB = lees("B");
+    const tennis = {
+      startTijd: fromTimeInput(document.getElementById("etPbTennisStart").value),
+      eindTijd:  fromTimeInput(document.getElementById("etPbTennisEind").value),
+    };
+    const ongeldig = [blokA, blokB].some(b => !b.label.nl || !b.startTijd || !b.eindTijd || !(b.mainSize >= 1) || !(b.reserveSize >= 0))
+      || !tennis.startTijd || !tennis.eindTijd;
+    if (ongeldig) {
+      showToast(lang === "en" ? "⚠️ Fill in label, times (HH:MM) and sizes for both padel blocks and tennis" : "⚠️ Vul label, tijden (UU:MM) en aantallen in voor beide padelblokken en tennis");
+      return;
+    }
+    blokA.label.en = blokA.label.en || blokA.label.nl;
+    blokB.label.en = blokB.label.en || blokB.label.nl;
+    et.blokA = blokA; et.blokB = blokB; et.tennis = tennis;
   } else {
     delete et.blokA;
     delete et.blokB;
   }
+  if (sport !== "padelblokken") delete et.tennis;
 
   EVENT_TYPES[id] = et;
   db.ref(`instellingen/eventTypes/${id}`).set(et).then(() => {
