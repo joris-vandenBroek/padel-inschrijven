@@ -1213,6 +1213,7 @@ const TRANSLATIONS = {
     kiesUitLedenlijst: "⚠️ Kies een naam uit de ledenlijst",
     welkom: "Welkom, {naam}!",
     alOpLijst: "Je staat al op de lijst",
+    overlapMelding: "⚠️ '{naam}' staat al op {lijst}; die tijd overlapt.",
     geenPlek: "Geen vrije plekken meer!",
     inschrijvenVraag: "Inschrijven?",
     inschrijvenMsg: "{naam} · {title} · {time}",
@@ -1406,6 +1407,7 @@ const TRANSLATIONS = {
     kiesUitLedenlijst: "⚠️ Choose a name from the member list",
     welkom: "Welcome, {naam}!",
     alOpLijst: "You are already on the list",
+    overlapMelding: "⚠️ '{naam}' is already on {lijst}; that time overlaps.",
     geenPlek: "No free spots left!",
     inschrijvenVraag: "Sign up?",
     inschrijvenMsg: "{naam} · {title} · {time}",
@@ -2048,6 +2050,16 @@ function padelblokkenSpecs(ec) {
   ];
 }
 
+// Maten van een lijst: padelblokken kent per blok eigen maten, alle andere lijsten (ook oud-formaat
+// padel/tennis van een padelblokken-event) gebruiken mainSize/reserveSize van het event.
+function lijstGrootteVoor(ec, sport) {
+  if (ec.sport === "padelblokken" && (sport === "pa" || sport === "pb")) {
+    const b = sport === "pa" ? ec.blokA : ec.blokB;
+    return { mainSize: b.mainSize, reserveSize: b.reserveSize };
+  }
+  return { mainSize: ec.mainSize, reserveSize: ec.reserveSize };
+}
+
 // Geeft de lijst terug waar `naam` al op staat en die overlapt met lijst `key`
 // (inclusief die lijst zelf), of null als inschrijven mag.
 function overlapConflict(session, naam, key, specs) {
@@ -2060,6 +2072,7 @@ function overlapConflict(session, naam, key, specs) {
   }) || null;
 }
 // ═══ EINDE PADELBLOKKEN-HELPERS ═══
+function lijstGrootte(sport) { return lijstGrootteVoor(eventConfig, sport); }
 
 function isBeideSport() {
   return eventConfig.sport === "beide"
@@ -2639,22 +2652,32 @@ function joinFirstFree(sport) {
     return;
   }
 
-  // Al op de lijst? (enkelvoudig of beide)
+  // Al op de lijst? (enkelvoudig, beide, of bij padelblokken: tijdoverlap met een andere lijst)
   const mainKey    = sport ? `main_${sport}`    : "main";
   const reserveKey = sport ? `reserve_${sport}` : "reserve";
-  const alles = isBeideSport()
-    ? [...Object.values(currentSession.main_padel    || {}),
-       ...Object.values(currentSession.reserve_padel || {}),
-       ...Object.values(currentSession.main_tennis   || {}),
-       ...Object.values(currentSession.reserve_tennis|| {})]
-    : [...Object.values(currentSession.main    || {}),
-       ...Object.values(currentSession.reserve || {})];
-  if (alles.some(n => (n || "").trim().toLowerCase() === identity.trim().toLowerCase())) {
-    showToast(t("alOpLijst")); return;
+  if (isPadelblokkenSport()) {
+    const conflict = overlapConflict(currentSession, identity, sport, padelblokkenSpecs(eventConfig));
+    if (conflict) {
+      showToast(conflict.key === sport ? t("alOpLijst")
+        : t("overlapMelding", { naam: identity, lijst: conflict.label[lang] || conflict.label.nl }));
+      return;
+    }
+  } else {
+    const alles = isBeideSport()
+      ? [...Object.values(currentSession.main_padel    || {}),
+         ...Object.values(currentSession.reserve_padel || {}),
+         ...Object.values(currentSession.main_tennis   || {}),
+         ...Object.values(currentSession.reserve_tennis|| {})]
+      : [...Object.values(currentSession.main    || {}),
+         ...Object.values(currentSession.reserve || {})];
+    if (alles.some(n => (n || "").trim().toLowerCase() === identity.trim().toLowerCase())) {
+      showToast(t("alOpLijst")); return;
+    }
   }
 
-  const mainVrij    = slotArray(currentSession[mainKey],    eventConfig.mainSize).some(n => !n || !n.trim());
-  const reserveVrij = slotArray(currentSession[reserveKey], eventConfig.reserveSize).some(n => !n || !n.trim());
+  const maat = lijstGrootte(sport);
+  const mainVrij    = slotArray(currentSession[mainKey],    maat.mainSize).some(n => !n || !n.trim());
+  const reserveVrij = slotArray(currentSession[reserveKey], maat.reserveSize).some(n => !n || !n.trim());
   if (!mainVrij && !reserveVrij) { showToast(t("geenPlek")); return; }
 
   const isReserve = !mainVrij;
@@ -2730,14 +2753,15 @@ function laadLogboek(targetElId, datum) {
 function doJoinTransaction(sport) {
   const mainKey    = sport ? `main_${sport}`    : "main";
   const reserveKey = sport ? `reserve_${sport}` : "reserve";
+  const maat = lijstGrootte(sport);
   db.ref(`sessies/${currentDate}`).transaction(session => {
     if (!session) return;
-    for (let i = 0; i < eventConfig.mainSize; i++) {
+    for (let i = 0; i < maat.mainSize; i++) {
       if (!session[mainKey][i] || !session[mainKey][i].trim()) {
         session[mainKey][i] = identity; return session;
       }
     }
-    for (let i = 0; i < eventConfig.reserveSize; i++) {
+    for (let i = 0; i < maat.reserveSize; i++) {
       if (!session[reserveKey][i] || !session[reserveKey][i].trim()) {
         session[reserveKey][i] = identity; return session;
       }
@@ -2775,10 +2799,11 @@ function confirmRemove(naam, listType, idx, sport) {
 function doRemoveTransaction(naam, listType, fromIdx, sport) {
   const mainKey    = sport ? `main_${sport}`    : "main";
   const reserveKey = sport ? `reserve_${sport}` : "reserve";
+  const maat = lijstGrootte(sport);
   db.ref(`sessies/${currentDate}`).transaction(session => {
     if (!session) return;
     if (listType === "main") {
-      session[mainKey] = shiftUp(session[mainKey], fromIdx, eventConfig.mainSize);
+      session[mainKey] = shiftUp(session[mainKey], fromIdx, maat.mainSize);
       const eersteRKey = Object.keys(session[reserveKey] || {})
         .sort((a, b) => +a - +b)
         .find(k => session[reserveKey][k] && session[reserveKey][k].trim());
@@ -2788,11 +2813,11 @@ function doRemoveTransaction(naam, listType, fromIdx, sport) {
           .find(k => !session[mainKey][k] || !session[mainKey][k].trim());
         if (leegMKey !== undefined) {
           session[mainKey][leegMKey] = session[reserveKey][eersteRKey];
-          session[reserveKey] = shiftUp(session[reserveKey], +eersteRKey, eventConfig.reserveSize);
+          session[reserveKey] = shiftUp(session[reserveKey], +eersteRKey, maat.reserveSize);
         }
       }
     } else {
-      session[reserveKey] = shiftUp(session[reserveKey], fromIdx, eventConfig.reserveSize);
+      session[reserveKey] = shiftUp(session[reserveKey], fromIdx, maat.reserveSize);
     }
     return session;
   }, (error, committed, snapshot) => {
@@ -2961,17 +2986,22 @@ function confirmAdminAdd() {
   const mainKey    = sport ? `main_${sport}`    : "main";
   const reserveKey = sport ? `reserve_${sport}` : "reserve";
 
-  const alles = isBeideSport()
+  const adminConflict = isPadelblokkenSport()
+    ? overlapConflict(currentSession, naam, sport, padelblokkenSpecs(eventConfig)) : null;
+  const alles = isPadelblokkenSport() ? []
+    : isBeideSport()
     ? [...Object.values(currentSession?.main_padel    || {}),
        ...Object.values(currentSession?.reserve_padel || {}),
        ...Object.values(currentSession?.main_tennis   || {}),
        ...Object.values(currentSession?.reserve_tennis|| {})]
     : [...Object.values(currentSession?.main    || {}),
        ...Object.values(currentSession?.reserve || {})];
-  if (alles.some(n => (n || "").trim().toLowerCase() === naam.toLowerCase())) {
+  if (adminConflict || alles.some(n => (n || "").trim().toLowerCase() === naam.toLowerCase())) {
     const inp = document.getElementById("adminAddInput");
     inp.style.borderColor = "var(--accent)";
-    showToast(t("alOpLijstWaarschuwing", { naam }));
+    showToast(adminConflict && adminConflict.key !== sport
+      ? t("overlapMelding", { naam, lijst: adminConflict.label[lang] || adminConflict.label.nl })
+      : t("alOpLijstWaarschuwing", { naam }));
     setTimeout(() => { inp.style.borderColor = ""; }, 2000);
     inp.focus();
     return;
@@ -2980,7 +3010,7 @@ function confirmAdminAdd() {
   db.ref(`sessies/${currentDate}`).transaction(session => {
     if (!session) return;
     if (!session[mainKey]) session[mainKey] = {};
-    for (let i = 0; i < eventConfig.mainSize; i++) {
+    for (let i = 0; i < lijstGrootte(sport).mainSize; i++) {
       if (!session[mainKey][i] || !session[mainKey][i].trim()) { session[mainKey][i] = naam; return session; }
     }
     // Admins kunnen altijd op de reserve — geen cap op reserveSize

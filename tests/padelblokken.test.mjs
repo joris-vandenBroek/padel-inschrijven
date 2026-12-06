@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { laadHelpers } from "./laad-helpers.mjs";
 
-const { tijdNaarMinuten, tijdenOverlappen, padelblokkenSpecs, overlapConflict } = laadHelpers();
+const { tijdNaarMinuten, tijdenOverlappen, padelblokkenSpecs, overlapConflict, lijstGrootteVoor } = laadHelpers();
 
 const ec = {
   sport: "padelblokken", mainSize: 8, reserveSize: 0,
@@ -59,4 +59,17 @@ test("overlapConflict kijkt ook in de reserve", () => {
 
 test("overlapConflict: dezelfde lijst telt als conflict", () => {
   assert.equal(overlapConflict(session, "Anna", "pa", padelblokkenSpecs(ec)).key, "pa");
+});
+
+test("lijstGrootteVoor geeft per padelblok 4/2 en voor tennis 8/0", () => {
+  assert.deepEqual(lijstGrootteVoor(ec, "pa"), { mainSize: 4, reserveSize: 2 });
+  assert.deepEqual(lijstGrootteVoor(ec, "pb"), { mainSize: 4, reserveSize: 2 });
+  assert.deepEqual(lijstGrootteVoor(ec, "tennis"), { mainSize: 8, reserveSize: 0 });
+});
+
+test("lijstGrootteVoor valt voor oude sporten terug op mainSize/reserveSize van het event", () => {
+  const beide = { sport: "beide", mainSize: 8, reserveSize: 3 };
+  assert.deepEqual(lijstGrootteVoor(beide, "padel"), { mainSize: 8, reserveSize: 3 });
+  assert.deepEqual(lijstGrootteVoor(beide, null), { mainSize: 8, reserveSize: 3 });
+  assert.deepEqual(lijstGrootteVoor(ec, "padel"), { mainSize: 8, reserveSize: 0 });
 });
