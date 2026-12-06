@@ -1781,7 +1781,7 @@ db.ref("instellingen").once("value", snap => {
   if (data.eventTypes && Object.keys(data.eventTypes).length > 0) {
     EVENT_TYPES = {};
     Object.entries(data.eventTypes).forEach(([id, et]) => {
-      EVENT_TYPES[id] = { ...et, id };
+      EVENT_TYPES[id] = normaliseerEventType({ ...et, id });
     });
   } else {
     db.ref("instellingen/eventTypes").set({ [BUILTIN_EVENT_TYPE.id]: BUILTIN_EVENT_TYPE });
@@ -2032,13 +2032,32 @@ function tijdenOverlappen(a, b) {
   return as < be && bs < ae;
 }
 
+// Standaardwaarden voor als het event de blokken niet (meer) heeft, bv. na terugzetten naar "beide":
+// sessies in het nieuwe formaat moeten dan nog steeds leesbaar blijven.
+const PADELBLOKKEN_STANDAARD = {
+  blokA: { label: { nl: "Padel blok 1", en: "Padel block 1" }, mainSize: 4, reserveSize: 2, startTijd: "19:30", eindTijd: "20:30" },
+  blokB: { label: { nl: "Padel blok 2", en: "Padel block 2" }, mainSize: 4, reserveSize: 2, startTijd: "20:30", eindTijd: "21:30" },
+  tennis: { startTijd: "20:00", eindTijd: "21:30" },
+};
+
+// De dinsdaglijst van Losse Pols heeft altijd links padel in twee tijdblokken en rechts tennis,
+// ongeacht wat het veld "sport" van het event zegt. Andere events blijven zoals ze zijn.
+const LOSSE_POLS_ID = "dinsdag_losse_pols";
+function normaliseerEventType(et) {
+  if (!et || et.id !== LOSSE_POLS_ID) return et;
+  return {
+    ...et, sport: "padelblokken",
+    blokA: et.blokA?.label ? et.blokA : PADELBLOKKEN_STANDAARD.blokA,
+    blokB: et.blokB?.label ? et.blokB : PADELBLOKKEN_STANDAARD.blokB,
+    tennis: et.tennis || PADELBLOKKEN_STANDAARD.tennis,
+  };
+}
+
 // Lijsten van een padelblokken-event: padel blok 1 (pa), padel blok 2 (pb) en tennis.
 function padelblokkenSpecs(ec) {
-  // Standaardwaarden voor als het event de blokken niet (meer) heeft, bv. na terugzetten naar "beide":
-  // sessies in het nieuwe formaat moeten dan nog steeds leesbaar blijven.
-  const blokA = ec.blokA || { label: { nl: "Padel blok 1", en: "Padel block 1" }, mainSize: 4, reserveSize: 2, startTijd: "19:30", eindTijd: "20:30" };
-  const blokB = ec.blokB || { label: { nl: "Padel blok 2", en: "Padel block 2" }, mainSize: 4, reserveSize: 2, startTijd: "20:30", eindTijd: "21:30" };
-  const tennis = ec.tennis || { startTijd: "20:00", eindTijd: "21:30" };
+  const blokA = ec.blokA || PADELBLOKKEN_STANDAARD.blokA;
+  const blokB = ec.blokB || PADELBLOKKEN_STANDAARD.blokB;
+  const tennis = ec.tennis || PADELBLOKKEN_STANDAARD.tennis;
   const blok = (key, b) => ({
     key, sport: "padel", label: b.label,
     mainKey: `main_${key}`, reserveKey: `reserve_${key}`,
@@ -3505,8 +3524,9 @@ function slaEventTypeOp() {
   }
   if (sport !== "padelblokken") delete et.tennis;
 
-  EVENT_TYPES[id] = et;
-  db.ref(`instellingen/eventTypes/${id}`).set(et).then(() => {
+  const opgeslagen = normaliseerEventType(et);
+  EVENT_TYPES[id] = opgeslagen;
+  db.ref(`instellingen/eventTypes/${id}`).set(opgeslagen).then(() => {
     showToast(lang === "en" ? "✓ Saved" : "✓ Opgeslagen");
     renderEventTypeLijst();
     herlaadEventTypeDropdown();

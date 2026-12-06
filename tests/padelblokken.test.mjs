@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { laadHelpers } from "./laad-helpers.mjs";
 
-const { tijdNaarMinuten, tijdenOverlappen, padelblokkenSpecs, overlapConflict, lijstGrootteVoor, shiftUp, verwijderUitLijst, plaatsInLijst, sessieModus } = laadHelpers();
+const { tijdNaarMinuten, tijdenOverlappen, padelblokkenSpecs, overlapConflict, lijstGrootteVoor, shiftUp, verwijderUitLijst, plaatsInLijst, sessieModus, normaliseerEventType } = laadHelpers();
 
 const ec = {
   sport: "padelblokken", mainSize: 8, reserveSize: 0,
@@ -138,4 +138,23 @@ test("padelblokkenSpecs valt terug op standaardblokken als het event ze niet (me
 
 test("lijstGrootteVoor kent pa/pb ook als het event niet (meer) padelblokken is", () => {
   assert.deepEqual(lijstGrootteVoor({ sport: "beide", mainSize: 8, reserveSize: 0 }, "pa"), { mainSize: 4, reserveSize: 2 });
+});
+
+test("Losse Pols is altijd padelblokken, ook als het event nog op beide staat", () => {
+  const et = normaliseerEventType({ id: "dinsdag_losse_pols", sport: "beide", mainSize: 8, reserveSize: 0, startTijd: "19:30", eindTijd: "21:30" });
+  assert.equal(et.sport, "padelblokken");
+  assert.deepEqual(padelblokkenSpecs(et).map(x => [x.key, x.mainSize, x.reserveSize]), [["pa", 4, 2], ["pb", 4, 2], ["tennis", 8, 0]]);
+  assert.equal(et.mainSize, 8);
+});
+
+test("Losse Pols behoudt eigen blokinstellingen als die er al zijn", () => {
+  const blokA = { label: { nl: "Eerste", en: "First" }, mainSize: 6, reserveSize: 1, startTijd: "19:00", eindTijd: "20:00" };
+  const et = normaliseerEventType({ id: "dinsdag_losse_pols", sport: "padelblokken", mainSize: 8, reserveSize: 0, blokA });
+  assert.equal(et.blokA.mainSize, 6);
+  assert.equal(et.blokB.mainSize, 4);
+});
+
+test("andere events blijven ongewijzigd", () => {
+  const vr = { id: "vrijdagochtend", sport: "padel", mainSize: 20, reserveSize: 4 };
+  assert.deepEqual(normaliseerEventType(vr), vr);
 });

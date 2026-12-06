@@ -52,6 +52,8 @@ tennis: { startTijd, eindTijd }                                                 
 mainSize / reserveSize                                                            ← tennis (8 / 0)
 ```
 
+**Losse Pols is vast padelblokken:** `normaliseerEventType()` (in het helperblok) zet het event `dinsdag_losse_pols` bij het laden uit Firebase en bij opslaan altijd op `sport: "padelblokken"` (met standaardblokken als die ontbreken), ongeacht het veld "sport". De dinsdaglijst ziet er dus altijd uit als links padel in twee tijdblokken en rechts tennis; er is geen instelling voor nodig. Andere events blijven zoals ze zijn.
+
 **Overlapregel:** iemand mag op meerdere lijsten staan zolang de tijden niet overlappen (aansluiten mag). Blok 1 + blok 2 kan dus; padel + tennis niet. Pure helpers staan in het blok `PADELBLOKKEN-HELPERS` (`tijdenOverlappen`, `padelblokkenSpecs`, `overlapConflict`, `lijstGrootteVoor`) en worden getest met `node --test tests/padelblokken.test.mjs`.
 
 **Oud formaat blijft werken:** een sessie met `main_padel` (aangemaakt toen het event nog `beide` was) wordt ook onder een `padelblokken`-event met de `beide`-weergave en -logica afgehandeld (`isBeideSport()` kijkt naar de sessie; `isPadelblokkenSport()` is het tegenovergestelde).
