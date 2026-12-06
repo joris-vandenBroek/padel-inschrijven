@@ -378,6 +378,10 @@
      2-koloms grid is dat altijd de rechterkolom, nooit de linker. Hier herstellen
      we die rand zodat beide kolommen er hetzelfde uitzien. */
   .beide-kolommen .slot:last-child { border-bottom: 1px solid var(--border); }
+  /* Padelblokken: twee kolommen (links padel blok 1+2, rechts tennis) die elk zelf stapelen */
+  #pbGrid > div { min-width: 0; }
+  #pbLinks .sport-header { border-right: 2px solid var(--kolomlijn); }
+  #pbLinks .sport-header:not(:first-child) { border-top: 2px solid var(--kolomlijn); }
 
   .divider-reserve {
     background: #ede8dc;
@@ -2070,12 +2074,15 @@ function render() {
 
   const beide = isBeideSport();
   const split = isSplitSport();
-  document.getElementById("doeMeeBtn").style.display       = (beide || split) ? "none" : "";
+  const pblokken = isPadelblokkenSport();
+  document.getElementById("doeMeeBtn").style.display       = (beide || split || pblokken) ? "none" : "";
   document.getElementById("doeMeePadelBtn").style.display  = "none";
   document.getElementById("doeMeeTennisBtn").style.display = "none";
-  document.getElementById("iemandAndersBtn").style.display = (beide || split) ? "none" : "";
+  document.getElementById("iemandAndersBtn").style.display = (beide || split || pblokken) ? "none" : "";
 
-  if (beide) {
+  if (pblokken) {
+    renderPadelblokken();
+  } else if (beide) {
     renderBeide();
   } else if (split) {
     renderSplit();
@@ -2173,7 +2180,61 @@ function renderBeide() {
   if (jtb) jtb.disabled = filledT >= s;
 }
 
-function createBeideSlot(name, i, listType, sport, verlopen) {
+// Padel in twee blokken (links, gestapeld) naast tennis (rechts). Elke lijst heeft een eigen
+// sleutel (pa, pb, tennis) en eigen maten; zie padelblokkenSpecs().
+function renderPadelblokken() {
+  const specs = padelblokkenSpecs(eventConfig);
+  const verlopen = isLijstVerlopen();
+  const naamTel = arr => arr.filter(n => n && n.trim()).length;
+
+  const container = document.getElementById("listContainer");
+  container.innerHTML = `
+    <div class="beide-kolommen" id="pbGrid">
+      <div id="pbLinks"></div>
+      <div id="pbRechts"></div>
+    </div>`;
+
+  let totaalGevuld = 0, totaalMax = 0;
+  specs.forEach(spec => {
+    const main = slotArray(currentSession[spec.mainKey], spec.mainSize);
+    const resGevuld = naamTel(Object.values(currentSession[spec.reserveKey] || {}));
+    const rEff = Math.max(spec.reserveSize, resGevuld);
+    const res = slotArray(currentSession[spec.reserveKey], rEff);
+    const gevuld = naamTel(main);
+    totaalGevuld += gevuld; totaalMax += spec.mainSize;
+    const vol = gevuld >= spec.mainSize && resGevuld >= spec.reserveSize;
+
+    const doel = document.getElementById(spec.sport === "padel" ? "pbLinks" : "pbRechts");
+    const kleur = spec.sport;
+    const tijdStr = spec.start && spec.eind ? ` · ${spec.start}–${spec.eind}` : "";
+    const kop = document.createElement("div");
+    kop.className = "sport-header";
+    kop.innerHTML = `
+      <div class="sport-header-top">
+        <div class="sport-header-label">
+          <div class="sport-dot ${kleur}"></div>
+          <span class="sport-header-name">${spec.label[lang] || spec.label.nl}${tijdStr}</span>
+          <span class="sport-header-count">${gevuld} / ${spec.mainSize}</span>
+        </div>
+        ${verlopen ? "" : `<button class="sport-join-btn ${kleur}" id="join_${spec.key}" onclick="joinFirstFree('${spec.key}')"${vol ? " disabled" : ""}>${t("doeMeeBtn") || "Doe mee"}</button>`}
+      </div>
+      <div class="sport-stripe ${kleur}"></div>`;
+    doel.appendChild(kop);
+
+    main.forEach((n, i) => doel.appendChild(createBeideSlot(n, i, "main", kleur, verlopen, spec.key)));
+
+    if (spec.reserveSize > 0 || resGevuld > 0) {
+      const d = document.createElement("div");
+      d.className = `divider-reserve beide-divider-${kleur}`;
+      d.innerHTML = `<span>Reserve (max ${spec.reserveSize})</span>`;
+      doel.appendChild(d);
+      res.forEach((n, i) => doel.appendChild(createBeideSlot(n, i, "reserve", kleur, verlopen, spec.key)));
+    }
+  });
+  document.getElementById("countBadge").textContent = `${totaalGevuld} / ${totaalMax}`;
+}
+
+function createBeideSlot(name, i, listType, sport, verlopen, lijstKey = sport) {
   const filled = name && name.trim();
   const mine   = isMine(name);
 
@@ -2210,7 +2271,7 @@ function createBeideSlot(name, i, listType, sport, verlopen) {
     btn.className = "btn-leave";
     btn.style.cssText = "border-color:var(--gold);color:var(--gold);padding:4px 8px;font-size:11px;";
     btn.textContent = "✕"; btn.title = name;
-    btn.onclick = () => adminRemove(listType, i, name, sport);
+    btn.onclick = () => adminRemove(listType, i, name, lijstKey);
     action.appendChild(btn);
   } else if (mine) {
     const tag = document.createElement("span"); tag.className = "mine-tag"; tag.textContent = t("jijTag"); action.appendChild(tag);
@@ -2219,7 +2280,7 @@ function createBeideSlot(name, i, listType, sport, verlopen) {
       btn.className = "btn-leave";
       btn.style.cssText = "padding:4px 8px;font-size:11px;";
       btn.textContent = "✕";
-      btn.onclick = () => confirmRemove(name, listType, i, sport);
+      btn.onclick = () => confirmRemove(name, listType, i, lijstKey);
       action.appendChild(btn);
     }
   }
