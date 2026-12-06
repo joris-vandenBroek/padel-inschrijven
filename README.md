@@ -16,6 +16,7 @@ Realtime inschrijfformulier voor wekelijkse padel- en tennissessies. Deelnemers 
 - Realtime sync via Firebase — alle gebruikers zien wijzigingen direct
 - Meerdere event types (bijv. vrijdagochtend, dinsdagavond) met eigen URL
 - Padel & tennis gecombineerd in één sessie (beide-sport modus)
+- Padel in twee tijdblokken naast tennis (padelblokken-modus, dinsdag Losse Pols); je mag in beide padelblokken staan zolang de tijden niet overlappen
 - Meertalig: Nederlands en Engels
 
 ## Event types
@@ -89,7 +90,8 @@ instellingen/
   vasteDeelnemersPerType/
     vrijdagochtend: ["Naam", …]
     dinsdag_losse_pols_padel: ["Naam", …]   ← beide-sport
-    dinsdag_losse_pols_tennis: ["Naam", …]  ← beide-sport
+    dinsdag_losse_pols_tennis: ["Naam", …]  ← beide-sport en padelblokken
+    dinsdag_losse_pols_pa / _pb: ["Naam", …] ← padelblokken (padel blok 1 en 2)
   eventTypes/
     vrijdagochtend/
       id, label {nl, en}, eyebrow {nl, en}, dag, startTijd, eindTijd,

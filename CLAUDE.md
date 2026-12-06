@@ -44,6 +44,18 @@ blokB: { label {nl, en}, mainSize }
 
 Reserve is uncapped for both blocks in `"split"` mode (unlike `"beide"`, where reserve is capped by `reserveSize`).
 
+`"padelblokken"` (dinsdag Losse Pols): padel in twee opeenvolgende blokken links, tennis rechts. Config:
+
+```
+blokA / blokB: { label {nl, en}, mainSize, reserveSize, startTijd, eindTijd }   ← padel blok 1 en 2 (4 plekken, 2 reserve)
+tennis: { startTijd, eindTijd }                                                    ← tijd voor de overlapregel
+mainSize / reserveSize                                                            ← tennis (8 / 0)
+```
+
+**Overlapregel:** iemand mag op meerdere lijsten staan zolang de tijden niet overlappen (aansluiten mag). Blok 1 + blok 2 kan dus; padel + tennis niet. Pure helpers staan in het blok `PADELBLOKKEN-HELPERS` (`tijdenOverlappen`, `padelblokkenSpecs`, `overlapConflict`, `lijstGrootteVoor`) en worden getest met `node --test tests/padelblokken.test.mjs`.
+
+**Oud formaat blijft werken:** een sessie met `main_padel` (aangemaakt toen het event nog `beide` was) wordt ook onder een `padelblokken`-event met de `beide`-weergave en -logica afgehandeld (`isBeideSport()` kijkt naar de sessie; `isPadelblokkenSport()` is het tegenovergestelde).
+
 ### Firebase data structure
 
 ```
@@ -57,6 +69,8 @@ instellingen/
     vrijdagochtend: ["Naam", …]
     dinsdag_losse_pols_padel: ["Naam", …]   ← beide-sport
     dinsdag_losse_pols_tennis: ["Naam", …]  ← beide-sport
+    dinsdag_losse_pols_pa: ["Naam", …]      ← padelblokken, padel blok 1
+    dinsdag_losse_pols_pb: ["Naam", …]      ← padelblokken, padel blok 2 (tennis gebruikt _tennis)
     vrijdagmorgen_2_blokken_a: ["Naam", …]  ← split-sport, blok A
     vrijdagmorgen_2_blokken_b: ["Naam", …]  ← split-sport, blok B
   eventTypes/
@@ -71,6 +85,7 @@ sessies/
     reserve_padel/ …
     main_tennis/ …
     reserve_tennis/ …
+    main_pa/ reserve_pa/ main_pb/ reserve_pb/ ← padelblokken (vaste grootte, reserve 2); tennis blijft main_tennis/reserve_tennis
     main_a/ { 0..N: naam }         ← split-sport, blok A (reserve_a onbeperkt)
     reserve_a/ …
     main_b/ …                     ← split-sport, blok B (reserve_b onbeperkt)
@@ -103,6 +118,7 @@ let sessieListenerRef  // actieve Firebase .on() listener — altijd .off() voor
 - **Lijst activeren**: `maakLijstActief()` → schrijft naar `instellingen/actiefPerType/<type>`
 - **Lijst verwijderen**: `verwijderHuidigeLijst()` → `.off()` listener eerst, dan `.remove()` — anders herschrijft de listener de sessie meteen
 - **Beide-sport render**: `renderBeide()` + `createBeideSlot()` — slots worden afwisselend (padel, tennis) als directe grid-children geplaatst zodat CSS Grid automatisch gelijke rijhoogte garandeert
+- **Padelblokken render**: `renderPadelblokken()` — twee flex-kolommen (links padel blok 1+2 gestapeld, rechts tennis) met `createBeideSlot(..., lijstKey)`; inschrijven/uitschrijven gebruiken `lijstGrootte(sport)` voor de maten per lijst (`"pa"`, `"pb"`, `"tennis"`)
 - **Split-sport render**: `renderSplit()` + `createSplitSlot()` — analoog aan beide-sport, maar beide kolommen zijn dezelfde sport op andere tijden/capaciteiten (`blokA`/`blokB`); reserve is onbeperkt (`reserveArray()` i.p.v. `slotArray()`)
 - **Deelnemers tellen**: `telDeelnemersSessie(session, prefix)` — helper die main/reserve telt over alle drie sessievormen (enkelvoudig, beide, split) heen, o.a. gebruikt in de admin-dropdowns voor "andere lijst openen"
 - **Datumbotsing tussen event types**: omdat sessies alleen op datum gesleuteld zijn, checkt `nieuweLijstAanmaken()` of de gekozen datum al in gebruik is door een ánder event type en blokkeert dan het overschrijven; `switchToDatum(datum, expectedEventType)` doet dezelfde check wanneer een sessie automatisch geopend wordt via de actieve-datum listener (niet bij bewust "andere lijst" browsen — dat geeft geen `expectedEventType` mee)

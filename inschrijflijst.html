@@ -1257,6 +1257,7 @@ const TRANSLATIONS = {
     datumInGebruikAnderTypeMsg: "{title} heeft al een actieve lijst voor \"{anderType}\" met {n} deelnemer(s). Kies een andere datum — lijsten van verschillende event types kunnen niet dezelfde datum delen zonder elkaar te overschrijven.",
     inschrijvenTekstSplit: "Kies eerst het tijdsblok waarin je wilt spelen en tik daar op <span style=\"display:inline-block;font-size:11px;font-weight:600;padding:2px 8px;background:var(--accent);color:white;border-radius:6px;\">Doe mee</span> om jezelf in te schrijven. Je krijgt een bevestiging met de datum. Is dat blok vol? Dan kom je automatisch op de reservelijst van dat blok — die heeft geen maximum, dus je staat altijd op de lijst.",
     inschrijvenTekstBeide: "Kies eerst tennis of padel en tik daar op <span style=\"display:inline-block;font-size:11px;font-weight:600;padding:2px 8px;background:var(--accent);color:white;border-radius:6px;\">Doe mee</span> om jezelf in te schrijven. Je krijgt een bevestiging met de datum. Is die lijst vol? Dan kom je automatisch op de reservelijst. Is die ook vol, dan krijg je een melding dat er geen plek meer is.",
+    inschrijvenTekstPadelblokken: "Tik bij het padelblok of bij tennis waar je wilt spelen op <span style=\"display:inline-block;font-size:11px;font-weight:600;padding:2px 8px;background:var(--accent);color:white;border-radius:6px;\">Doe mee</span>. Je mag je voor beide padelblokken inschrijven, maar niet voor tijden die overlappen (bijvoorbeeld padel én tennis). Is een lijst vol? Dan kom je op de reservelijst van dat blok.",
     nieuweLijstVraag: "Nieuwe lijst aanmaken?",
     legalListVoor: "Er wordt een lege lijst aangemaakt voor {title}.",
     aanmakenKnop: "Aanmaken ✓",
@@ -1451,6 +1452,7 @@ const TRANSLATIONS = {
     datumInGebruikAnderTypeMsg: "{title} already has an active list for \"{anderType}\" with {n} participant(s). Choose a different date — lists for different event types cannot share the same date without overwriting each other.",
     inschrijvenTekstSplit: "First choose the time block you want to play in, then tap <span style=\"display:inline-block;font-size:11px;font-weight:600;padding:2px 8px;background:var(--accent);color:white;border-radius:6px;\">Join</span> there to sign yourself up. You will receive a confirmation with the date. Is that block full? Then you are automatically placed on that block's reserve list — it has no maximum, so you'll always have a spot on the list.",
     inschrijvenTekstBeide: "First choose tennis or padel, then tap <span style=\"display:inline-block;font-size:11px;font-weight:600;padding:2px 8px;background:var(--accent);color:white;border-radius:6px;\">Join</span> there to sign yourself up. You will receive a confirmation with the date. Is that list full? Then you are automatically placed on the reserve list. If that is also full, you will receive a notification that there are no spots left.",
+    inschrijvenTekstPadelblokken: "Tap <span style=\"display:inline-block;font-size:11px;font-weight:600;padding:2px 8px;background:var(--accent);color:white;border-radius:6px;\">Join</span> at the padel block or at tennis where you want to play. You can sign up for both padel blocks, but not for times that overlap (for example padel and tennis). Is a list full? Then you go on the reserve list of that block.",
     nieuweLijstVraag: "Create new list?",
     legalListVoor: "An empty list will be created for {title}.",
     aanmakenKnop: "Create ✓",
@@ -2191,6 +2193,20 @@ function renderBeide() {
   const jtb = document.getElementById("joinTennisBtn");
   if (jpb) jpb.disabled = filledP >= s;
   if (jtb) jtb.disabled = filledT >= s;
+}
+
+// Per lijst (pa, pb, tennis) de namen van de huidige sessie; reserve is minstens zo groot als er gevuld is.
+function padelblokkenLijsten() {
+  return padelblokkenSpecs(eventConfig).map(spec => {
+    const gevuld = Object.values(currentSession[spec.reserveKey] || {}).filter(n => n && n.trim()).length;
+    return {
+      spec,
+      naam: spec.label[lang] || spec.label.nl,
+      tijd: spec.start && spec.eind ? ` (${spec.start}–${spec.eind})` : "",
+      main: slotArray(currentSession[spec.mainKey], spec.mainSize),
+      reserve: slotArray(currentSession[spec.reserveKey], Math.max(spec.reserveSize, gevuld)),
+    };
+  });
 }
 
 // Padel in twee blokken (links, gestapeld) naast tennis (rechts). Elke lijst heeft een eigen
@@ -3040,7 +3056,13 @@ function confirmClearList() {
     closeModal("confirmModal");
     const leeg = (size) => { const o = {}; for (let i = 0; i < size; i++) o[i] = ""; return o; };
     let update;
-    if (isBeideSport()) {
+    if (isPadelblokkenSport()) {
+      update = {};
+      padelblokkenSpecs(eventConfig).forEach(sp => {
+        update[sp.mainKey] = leeg(sp.mainSize);
+        update[sp.reserveKey] = leeg(sp.reserveSize);
+      });
+    } else if (isBeideSport()) {
       const s = eventConfig.mainSize, r = eventConfig.reserveSize;
       update = { main_padel: leeg(s), reserve_padel: leeg(r), main_tennis: leeg(s), reserve_tennis: leeg(r) };
     } else if (isSplitSport()) {
@@ -3621,7 +3643,9 @@ function renderDeelnemerHelpContent() {
   if (!helpEl) return;
   helpEl.innerHTML = t("deelnemerHelpContent");
   const inschrijvenPar = helpEl.children[1];
-  const tekst = isSplitSport() ? t("inschrijvenTekstSplit") : isBeideSport() ? t("inschrijvenTekstBeide") : null;
+  const tekst = isSplitSport() ? t("inschrijvenTekstSplit")
+    : isPadelblokkenSport() ? t("inschrijvenTekstPadelblokken")
+    : isBeideSport() ? t("inschrijvenTekstBeide") : null;
   if (tekst && inschrijvenPar) {
     const label = lang === "en" ? "Signing up" : "Inschrijven";
     inschrijvenPar.innerHTML = `<strong>✅ ${label}</strong><br>${tekst}`;
@@ -4095,6 +4119,16 @@ function copyWhatsApp() {
     slotArray(currentSession.main_b, blokB.mainSize).forEach((n, i) => lines.push(`${i+1}. ${n || ""}`));
     lines.push("— reserve —");
     reserveArray(currentSession.reserve_b).forEach((n, i) => lines.push(`${i+1}. ${n || ""}`));
+  } else if (isPadelblokkenSport()) {
+    padelblokkenLijsten().forEach((l, idx) => {
+      if (idx > 0) lines.push("");
+      lines.push(`— ${l.naam}${l.tijd} —`);
+      l.main.forEach((n, i) => lines.push(`${i+1}. ${n || ""}`));
+      if (l.reserve.length) {
+        lines.push("— reserve —");
+        l.reserve.forEach((n, i) => lines.push(`${i+1}. ${n || ""}`));
+      }
+    });
   } else if (isBeideSport()) {
     const s = eventConfig.mainSize, r = eventConfig.reserveSize;
     const cpResFilledP = Object.values(currentSession.reserve_padel  || {}).filter(n => n && n.trim()).length;
@@ -4210,6 +4244,15 @@ async function maakScreenshot() {
     const resB = reserveArray(currentSession.reserve_b);
     if (!resB.length) appendGeenReserves();
     else resB.forEach((n, i) => appendRow(i, n, "#6b6555"));
+  } else if (isPadelblokkenSport()) {
+    padelblokkenLijsten().forEach(l => {
+      appendDivider(`${l.naam}${l.tijd}`);
+      l.main.forEach((n, i) => appendRow(i, n, "#1a1810"));
+      if (l.reserve.length) {
+        appendDivider("Reserve");
+        l.reserve.forEach((n, i) => appendRow(i, n, "#6b6555"));
+      }
+    });
   } else if (isBeideSport()) {
     const s = eventConfig.mainSize, r = eventConfig.reserveSize;
     appendDivider("Padel");
@@ -4273,6 +4316,14 @@ function downloadCsv() {
       .forEach((n, i) => rows.push([i + 1, n, labelB, lang === "en" ? "Main" : "Hoofdlijst"]));
     reserveArray(currentSession.reserve_b).filter(n => n && n.trim())
       .forEach((n, i) => rows.push([i + 1, n, labelB, "Reserve"]));
+  } else if (isPadelblokkenSport()) {
+    rows = [["Nr", "Naam", "Lijst", "Soort"]];
+    padelblokkenLijsten().forEach(l => {
+      l.main.filter(n => n && n.trim())
+        .forEach((n, i) => rows.push([i + 1, n, l.naam, lang === "en" ? "Main" : "Hoofdlijst"]));
+      l.reserve.filter(n => n && n.trim())
+        .forEach((n, i) => rows.push([i + 1, n, l.naam, "Reserve"]));
+    });
   } else if (isBeideSport()) {
     rows = [["Nr", "Naam", "Sport", "Lijst"]];
     slotArray(currentSession.main_padel, eventConfig.mainSize).filter(n => n && n.trim())
