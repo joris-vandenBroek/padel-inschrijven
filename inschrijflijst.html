@@ -1929,6 +1929,54 @@ function updateVerlopenState() {
 }
 
 // ═══ RENDER ═════════════════════════════════════════════
+// ═══ PADELBLOKKEN-HELPERS ═══
+// Pure functies (geen DOM/Firebase) zodat ze los te testen zijn: tests/padelblokken.test.mjs
+function tijdNaarMinuten(t) {
+  const m = String(t || "").trim().match(/^(\d{1,2}):(\d{2})$/);
+  return m ? parseInt(m[1], 10) * 60 + parseInt(m[2], 10) : null;
+}
+
+// Aansluitende tijden (eind van de ene = start van de andere) overlappen niet.
+// Een lijst zonder (geldige) tijd geldt als overlappend met alles.
+function tijdenOverlappen(a, b) {
+  const [as, ae, bs, be] = [a.start, a.eind, b.start, b.eind].map(tijdNaarMinuten);
+  if ([as, ae, bs, be].some(v => v === null)) return true;
+  return as < be && bs < ae;
+}
+
+// Lijsten van een padelblokken-event: padel blok 1 (pa), padel blok 2 (pb) en tennis.
+function padelblokkenSpecs(ec) {
+  const blok = (key, b) => ({
+    key, sport: "padel", label: b.label,
+    mainKey: `main_${key}`, reserveKey: `reserve_${key}`,
+    mainSize: b.mainSize, reserveSize: b.reserveSize,
+    start: b.startTijd, eind: b.eindTijd,
+  });
+  return [
+    blok("pa", ec.blokA),
+    blok("pb", ec.blokB),
+    {
+      key: "tennis", sport: "tennis", label: { nl: "Tennis", en: "Tennis" },
+      mainKey: "main_tennis", reserveKey: "reserve_tennis",
+      mainSize: ec.mainSize, reserveSize: ec.reserveSize,
+      start: ec.tennis?.startTijd, eind: ec.tennis?.eindTijd,
+    },
+  ];
+}
+
+// Geeft de lijst terug waar `naam` al op staat en die overlapt met lijst `key`
+// (inclusief die lijst zelf), of null als inschrijven mag.
+function overlapConflict(session, naam, key, specs) {
+  const zoek = String(naam || "").trim().toLowerCase();
+  const doel = specs.find(s => s.key === key);
+  return specs.find(s => {
+    const namen = [...Object.values(session?.[s.mainKey] || {}), ...Object.values(session?.[s.reserveKey] || {})];
+    return namen.some(n => (n || "").trim().toLowerCase() === zoek)
+      && (s.key === key || tijdenOverlappen(s, doel));
+  }) || null;
+}
+// ═══ EINDE PADELBLOKKEN-HELPERS ═══
+
 function isBeideSport() { return eventConfig.sport === "beide"; }
 
 function render() {
