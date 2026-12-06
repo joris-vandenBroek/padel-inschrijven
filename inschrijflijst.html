@@ -712,8 +712,28 @@
             </div>
           </div>
           <!-- Beide sport: padel + tennis apart -->
-          <div id="vdBeideSection" style="display:none;flex-direction:column;gap:14px;">
+          <div id="vdPadelblokkenSection" style="display:none;flex-direction:column;gap:14px;">
             <div>
+              <div id="vdPbLabelPa" style="font-size:12px;font-weight:600;color:var(--ink-light);margin-bottom:6px;">🎾 Padel blok 1</div>
+              <div id="vdLijstPa" style="display:flex;flex-direction:column;gap:6px;"></div>
+              <div style="display:flex;gap:8px;margin-top:6px;">
+                <input type="text" id="vdInputPa" placeholder="Naam toevoegen…" maxlength="40" autocomplete="off" list="ledenList"
+                  style="flex:1;padding:9px 12px;border:2px solid var(--border);border-radius:10px;font-family:'DM Sans',sans-serif;font-size:16px;background:var(--bg);color:var(--ink);outline:none;" />
+                <button class="btn-confirm" style="flex:0 0 auto;padding:9px 14px;font-size:14px;" onclick="voegVasteDeelnemerToe('pa')">+</button>
+              </div>
+            </div>
+            <div>
+              <div id="vdPbLabelPb" style="font-size:12px;font-weight:600;color:var(--ink-light);margin-bottom:6px;">🎾 Padel blok 2</div>
+              <div id="vdLijstPb" style="display:flex;flex-direction:column;gap:6px;"></div>
+              <div style="display:flex;gap:8px;margin-top:6px;">
+                <input type="text" id="vdInputPb" placeholder="Naam toevoegen…" maxlength="40" autocomplete="off" list="ledenList"
+                  style="flex:1;padding:9px 12px;border:2px solid var(--border);border-radius:10px;font-family:'DM Sans',sans-serif;font-size:16px;background:var(--bg);color:var(--ink);outline:none;" />
+                <button class="btn-confirm" style="flex:0 0 auto;padding:9px 14px;font-size:14px;" onclick="voegVasteDeelnemerToe('pb')">+</button>
+              </div>
+            </div>
+          </div>
+          <div id="vdBeideSection" style="display:none;flex-direction:column;gap:14px;">
+            <div id="vdBeidePadelDeel">
               <div style="font-size:12px;font-weight:600;color:var(--ink-light);margin-bottom:6px;">🎾 Padel</div>
               <div id="vdLijstPadel" style="display:flex;flex-direction:column;gap:6px;"></div>
               <div style="display:flex;gap:8px;margin-top:6px;">
@@ -1841,11 +1861,21 @@ async function initialiseerSessie(datum, title, time, eventType) {
   const leeg = (size) => { const o = {}; for (let i = 0; i < size; i++) o[i] = ""; return o; };
   const beide = ec.sport === "beide";
   const split = ec.sport === "split";
+  const pblokken = ec.sport === "padelblokken";
 
   // Laad vaste deelnemers voor het juiste event type
   const et = eventType || DEFAULT_EVENT_TYPE;
-  let vd = [], vdP = [], vdT = [], vdA = [], vdB = [];
-  if (beide) {
+  let vd = [], vdP = [], vdT = [], vdA = [], vdB = [], vdPa = [], vdPb = [];
+  if (pblokken) {
+    const [sa, sb, st] = await Promise.all([
+      db.ref(`instellingen/vasteDeelnemersPerType/${et}_pa`).once("value"),
+      db.ref(`instellingen/vasteDeelnemersPerType/${et}_pb`).once("value"),
+      db.ref(`instellingen/vasteDeelnemersPerType/${et}_tennis`).once("value"),
+    ]);
+    vdPa = Array.isArray(sa.val()) ? sa.val() : [];
+    vdPb = Array.isArray(sb.val()) ? sb.val() : [];
+    vdT  = Array.isArray(st.val()) ? st.val() : [];
+  } else if (beide) {
     const [sp, st] = await Promise.all([
       db.ref(`instellingen/vasteDeelnemersPerType/${et}_padel`).once("value"),
       db.ref(`instellingen/vasteDeelnemersPerType/${et}_tennis`).once("value"),
@@ -1865,7 +1895,17 @@ async function initialiseerSessie(datum, title, time, eventType) {
   }
 
   let data;
-  if (beide) {
+  if (pblokken) {
+    const [specPa, specPb, specT] = padelblokkenSpecs(ec);
+    const main_pa = leeg(specPa.mainSize), main_pb = leeg(specPb.mainSize), main_tennis = leeg(specT.mainSize);
+    vdPa.slice(0, specPa.mainSize).forEach((naam, i) => { main_pa[i] = naam; });
+    vdPb.slice(0, specPb.mainSize).forEach((naam, i) => { main_pb[i] = naam; });
+    vdT.slice(0, specT.mainSize).forEach((naam, i) => { main_tennis[i] = naam; });
+    data = { title, time, eventType: eventType || DEFAULT_EVENT_TYPE,
+      main_pa, reserve_pa: leeg(specPa.reserveSize), main_pb, reserve_pb: leeg(specPb.reserveSize),
+      main_tennis, reserve_tennis: leeg(specT.reserveSize),
+      aangemaaktOp: firebase.database.ServerValue.TIMESTAMP };
+  } else if (beide) {
     const main_padel = leeg(s), main_tennis = leeg(s);
     vdP.slice(0, s).forEach((naam, i) => { main_padel[i] = naam; });
     vdT.slice(0, s).forEach((naam, i) => { main_tennis[i] = naam; });
@@ -1886,7 +1926,7 @@ async function initialiseerSessie(datum, title, time, eventType) {
       aangemaaktOp: firebase.database.ServerValue.TIMESTAMP };
   }
   await db.ref(`sessies/${datum}`).set(data);
-  return beide ? vdP.length + vdT.length : split ? vdA.length + vdB.length : vd.length;
+  return pblokken ? vdPa.length + vdPb.length + vdT.length : beide ? vdP.length + vdT.length : split ? vdA.length + vdB.length : vd.length;
 }
 
 // ═══ HULPFUNCTIES ═══════════════════════════════════════
@@ -2017,7 +2057,11 @@ function overlapConflict(session, naam, key, specs) {
 }
 // ═══ EINDE PADELBLOKKEN-HELPERS ═══
 
-function isBeideSport() { return eventConfig.sport === "beide"; }
+function isBeideSport() {
+  return eventConfig.sport === "beide"
+    || (eventConfig.sport === "padelblokken" && currentSession?.main_padel !== undefined);
+}
+function isPadelblokkenSport() { return eventConfig.sport === "padelblokken" && !isBeideSport(); }
 
 function render() {
   if (!currentSession) return;
@@ -2194,6 +2238,7 @@ function reserveArray(obj) {
 // sessie enkelvoudig, beide-sport (_padel/_tennis) of split (_a/_b) is.
 function telDeelnemersSessie(s, prefix = "main") {
   const tel = obj => Object.values(obj || {}).filter(n => n && n.trim()).length;
+  if (s[`${prefix}_pa`] !== undefined) return tel(s[`${prefix}_pa`]) + tel(s[`${prefix}_pb`]) + tel(s[`${prefix}_tennis`]);
   if (s[`${prefix}_padel`] !== undefined) return tel(s[`${prefix}_padel`]) + tel(s[`${prefix}_tennis`]);
   if (s[`${prefix}_a`]     !== undefined) return tel(s[`${prefix}_a`])     + tel(s[`${prefix}_b`]);
   return tel(s[prefix]);
@@ -3530,14 +3575,25 @@ async function wisselVdEventType() {
 }
 
 let vdA = [], vdB = [];
+let vdPa = [], vdPb = [];
 
 async function laadVasteDeelnemers(eventType) {
   vdSelectedType = eventType || urlEventType;
   const et = EVENT_TYPES[vdSelectedType];
   const beide = et?.sport === "beide";
   const split = et?.sport === "split";
+  const pblokken = et?.sport === "padelblokken";
 
-  if (beide) {
+  if (pblokken) {
+    const [sa, sb, st] = await Promise.all([
+      db.ref(`instellingen/vasteDeelnemersPerType/${vdSelectedType}_pa`).once("value"),
+      db.ref(`instellingen/vasteDeelnemersPerType/${vdSelectedType}_pb`).once("value"),
+      db.ref(`instellingen/vasteDeelnemersPerType/${vdSelectedType}_tennis`).once("value"),
+    ]);
+    vdPa     = Array.isArray(sa.val()) ? sa.val() : [];
+    vdPb     = Array.isArray(sb.val()) ? sb.val() : [];
+    vdTennis = Array.isArray(st.val()) ? st.val() : [];
+  } else if (beide) {
     const [sp, st] = await Promise.all([
       db.ref(`instellingen/vasteDeelnemersPerType/${vdSelectedType}_padel`).once("value"),
       db.ref(`instellingen/vasteDeelnemersPerType/${vdSelectedType}_tennis`).once("value"),
@@ -3565,17 +3621,27 @@ function renderVasteDeelnemers() {
   const label = et?.label?.[lang] || et?.label?.nl || vdSelectedType || urlEventType;
   const beide = et?.sport === "beide";
   const split = et?.sport === "split";
+  const pblokken = et?.sport === "padelblokken";
 
   const desc = document.getElementById("vasteDeelnemersDesc");
   if (desc) desc.textContent = lang === "en"
     ? `Automatically added when creating a new list for "${label}".`
     : `Worden automatisch toegevoegd bij een nieuwe lijst voor "${label}".`;
 
-  document.getElementById("vdSingleSection").style.display = (beide || split) ? "none" : "flex";
-  document.getElementById("vdBeideSection").style.display  = beide ? "flex" : "none";
+  document.getElementById("vdSingleSection").style.display = (beide || split || pblokken) ? "none" : "flex";
+  document.getElementById("vdBeideSection").style.display  = (beide || pblokken) ? "flex" : "none";
+  document.getElementById("vdBeidePadelDeel").style.display = pblokken ? "none" : "";
+  document.getElementById("vdPadelblokkenSection").style.display = pblokken ? "flex" : "none";
   document.getElementById("vdSplitSection").style.display  = split ? "flex" : "none";
 
-  if (beide) {
+  if (pblokken) {
+    const [specPa, specPb] = padelblokkenSpecs(et);
+    document.getElementById("vdPbLabelPa").textContent = `🎾 ${specPa.label[lang] || specPa.label.nl}`;
+    document.getElementById("vdPbLabelPb").textContent = `🎾 ${specPb.label[lang] || specPb.label.nl}`;
+    renderVdLijst("vdLijstPa", vdPa, "pa");
+    renderVdLijst("vdLijstPb", vdPb, "pb");
+    renderVdLijst("vdLijstTennis", vdTennis, "tennis");
+  } else if (beide) {
     renderVdLijst("vdLijstPadel",  vdPadel,  "padel");
     renderVdLijst("vdLijstTennis", vdTennis, "tennis");
   } else if (split) {
@@ -3608,6 +3674,8 @@ function vdArrPath(sport) {
   const et = EVENT_TYPES[vdSelectedType];
   if (sport === "padel")  return { arr: vdPadel,  path: `instellingen/vasteDeelnemersPerType/${vdSelectedType}_padel`, max: et?.mainSize || eventConfig.mainSize };
   if (sport === "tennis") return { arr: vdTennis, path: `instellingen/vasteDeelnemersPerType/${vdSelectedType}_tennis`, max: et?.mainSize || eventConfig.mainSize };
+  if (sport === "pa")     return { arr: vdPa, path: `instellingen/vasteDeelnemersPerType/${vdSelectedType}_pa`, max: et?.blokA?.mainSize || 1 };
+  if (sport === "pb")     return { arr: vdPb, path: `instellingen/vasteDeelnemersPerType/${vdSelectedType}_pb`, max: et?.blokB?.mainSize || 1 };
   if (sport === "a")      return { arr: vdA, path: `instellingen/vasteDeelnemersPerType/${vdSelectedType}_a`, max: et?.blokA?.mainSize || 1 };
   if (sport === "b")      return { arr: vdB, path: `instellingen/vasteDeelnemersPerType/${vdSelectedType}_b`, max: et?.blokB?.mainSize || 1 };
   return { arr: vdSingle, path: `instellingen/vasteDeelnemersPerType/${vdSelectedType}`, max: et?.mainSize || eventConfig.mainSize };
@@ -3615,6 +3683,7 @@ function vdArrPath(sport) {
 
 function voegVasteDeelnemerToe(sport) {
   const inputId = sport === "padel" ? "vdInputPadel" : sport === "tennis" ? "vdInputTennis"
+    : sport === "pa" ? "vdInputPa" : sport === "pb" ? "vdInputPb"
     : sport === "a" ? "vdInputBlokA" : sport === "b" ? "vdInputBlokB" : "vasteDeelnemerInput";
   const inp = document.getElementById(inputId);
   const naam = inp.value.trim();
