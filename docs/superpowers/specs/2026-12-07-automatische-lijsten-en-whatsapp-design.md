@@ -160,13 +160,32 @@ met minuten vertraging; 21:30 is dus „vanaf 21:30”.
 - **Volgorde:** de spike (fase 0) eerst, omdat Joris zei dat de rest weinig zin heeft als de bot
   niet werkt. Fase 1 staat los van de uitkomst en wordt in elk geval gebouwd.
 
-## Open vragen voor Joris
-1. Eén WhatsApp-groep of twee (vrijdag en dinsdag apart)?
-2. Berichttekst per groep (voorstel volgt na goedkeuring van dit ontwerp).
-3. Is `vrijdagmorgen_2_blokken` de lijst achter de vrijdag-tinyurl, en welke link hoort in het bericht?
-4. Welke dinsdaglink is de juiste: `DeLossePols` (Firebase) of `LossePols` (CLAUDE.md)?
-5. Is 14:00 de juiste tijd voor de vrijdaglijst?
-6. Is de volgorde goed: eerst de WhatsApp-test (fase 0), daarna de lijsten?
+## Antwoorden van Joris (2026-12-07, naar aanleiding van schermafbeeldingen van de huidige berichten)
+- **Twee aparte groepen:** vrijdag en dinsdag. Config bevat dus per event een eigen groep.
+- **Tijden van aanmaken bevestigd:** vrijdaglijst dinsdag 14:00, Losse Pols dinsdag 21:30.
+- **Links:** vrijdag
+  `https://joris-vandenbroek.github.io/padel-inschrijven/inschrijflijst.html?event=vrijdagmorgen_2_blokken`
+  (daarmee is bevestigd dat `vrijdagmorgen_2_blokken` de lijst is); dinsdag `https://tinyurl.com/DeLossePols`
+  (dus de Firebase-waarde klopt; CLAUDE.md noemt nog `LossePols` en moet bij de bouw worden gecorrigeerd).
+- **Huidige berichten:** vrijdag is alleen de link, waarna WhatsApp een voorbeeldkaart toont met
+  titel „Vrijdagochtend padel – Schrijf je in!” (komt uit de pagina). Dinsdag is een eigen tekst en wordt gepind:
+  `🎾 Dinsdag 8 december · 20:00 – 21:00 uur` / `De inschrijving is geopend – schrijf je snel in, vol = vol!` /
+  `Sign-up is open – register quickly, spots fill up fast!` / link.
+
+## Berichtvoorstel (mijn voorstel, op basis van de schermafbeeldingen)
+Elk bericht krijgt datum en tijd uit de sessie en de bestaande tekst; dinsdag identiek aan nu,
+vrijdag in hetzelfde formaat (datum en tijd, nl/en-regel, link). Beide worden gepind.
+Een voorbeeldkaart verschijnt niet vanzelf bij een bericht van de bot; de spike onderzoekt of die
+meegegeven kan worden. Zo niet, dan blijft de tekst zonder kaart.
+
+## Open punten
+1. **Tijden in het dinsdagbericht:** het huidige bericht noemt 20:00 – 21:00 uur, de configuratie
+   en het ontwerp van 2026-12-06 hebben 19:30 – 21:30 (blokken 19:30–20:30 en 20:30–21:30, tennis
+   20:00–21:30). Welke tijd komt in het bericht? Voorstel: de sessietijd uit de configuratie.
+2. **Tijden van vrijdag:** de voorbeeldkaart zegt „9:00-11:30 of 11:30-12:00”, de configuratie heeft
+   blokken 9:00–10:30 en 10:30–12:00. Welke is goed? Als de configuratie fout is, moet die eerst
+   worden aangepast; de kaarttekst komt uit de pagina en staat los van het script.
+3. **Goedkeuring van het ontwerp.** (De volgorde — eerst de WhatsApp-test, dan de lijsten — is door Joris bevestigd.)
 
 ## Aan de bouwer overgelaten
 Keuze en versie van de WhatsApp-bibliotheek, formaat van de versleuteling, precieze cron-regels,
