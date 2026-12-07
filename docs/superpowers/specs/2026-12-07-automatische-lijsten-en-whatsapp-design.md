@@ -175,6 +175,16 @@ met minuten vertraging; 21:30 is dus „vanaf 21:30”.
 ## Berichtvoorstel (mijn voorstel, op basis van de schermafbeeldingen)
 Elk bericht krijgt datum en tijd uit de sessie en de bestaande tekst; dinsdag identiek aan nu,
 vrijdag in hetzelfde formaat (datum en tijd, nl/en-regel, link). Beide worden gepind.
+Vrijdag krijgt dus ook de Engelse vertaling (op verzoek van Joris):
+
+```
+🎾 Vrijdag 11 december · 9:00 – 12:00 uur
+De inschrijving is geopend – schrijf je snel in, vol = vol!
+Sign-up is open – register quickly, spots fill up fast!
+https://joris-vandenbroek.github.io/padel-inschrijven/inschrijflijst.html?event=vrijdagmorgen_2_blokken
+```
+
+De tijd (hier 9:00 – 12:00) komt uit de sessie en hangt af van open punt 2.
 Een voorbeeldkaart verschijnt niet vanzelf bij een bericht van de bot; de spike onderzoekt of die
 meegegeven kan worden. Zo niet, dan blijft de tekst zonder kaart.
 
