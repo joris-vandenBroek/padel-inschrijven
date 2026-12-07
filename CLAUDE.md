@@ -18,7 +18,8 @@ Single-file standalone HTML app (`inschrijflijst.html`) for weekly padel/tennis 
 
 **Werkmap:** `C:\Projecten\ETV-Volley\padel-inschrijven` (verplaatst hierheen op 2026-08-27 vanaf `L:\ETV-Volley\padel-inschrijven` / `\\MyCloudEX2Ultra\Transmission\ETV-Volley\padel-inschrijven`, wat nu alleen nog de back-up-bestemming is — zie `scripts/backup.ps1`; werk niet meer op L:).  
 **Live URL (vrijdag):** https://tinyurl.com/padel-inschrijven  
-**Live URL (dinsdag):** https://tinyurl.com/LossePols
+**Live URL (dinsdag):** https://tinyurl.com/DeLossePols  
+**Let op:** `tinyurl.com/padel-inschrijven` (zonder `?event=`) stuurt door naar `vrijdagmorgen_2_blokken` (zie het script bovenin `inschrijflijst.html`); de oude links `tinyurl.com/LossePols` e.d. worden niet meer gebruikt.
 
 ## Architecture
 
