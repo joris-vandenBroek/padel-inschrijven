@@ -7,10 +7,21 @@
 
 <!-- WhatsApp / Social preview -->
 <meta property="og:title"       content="🎾 Vrijdagochtend padel – Schrijf je in!" />
-<meta property="og:description" content="De inschrijving is geopend! Kies 9:00-11:30 of 11:30-12:00 en doe mee. Vol = vol!" />
+<meta property="og:description" content="De inschrijving is geopend! Kies 9:00-10:30 of 10:30-12:00 en doe mee. Vol = vol!" />
 <meta property="og:type"        content="website" />
 <meta property="og:url"         content="https://tinyurl.com/padel-inschrijven" />
 <meta name="theme-color"        content="#c8410a" />
+<script>
+  // Zonder ?event= (bv. de oude tinyurl.com/padel-inschrijven) openen we de lopende vrijdaglijst
+  // met de twee tijdblokken. De oude standaardlijst "vrijdagochtend" blijft bereikbaar via ?event=vrijdagochtend.
+  (function () {
+    var p = new URLSearchParams(location.search);
+    if (!p.get("event")) {
+      p.set("event", "vrijdagmorgen_2_blokken");
+      location.replace(location.pathname + "?" + p.toString() + location.hash);
+    }
+  })();
+</script>
 <style>
   @import url('https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Sans:wght@300;400;500;600;700&display=swap');
 
