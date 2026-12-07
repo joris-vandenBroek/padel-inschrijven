@@ -158,3 +158,18 @@ test("andere events blijven ongewijzigd", () => {
   const vr = { id: "vrijdagochtend", sport: "padel", mainSize: 20, reserveSize: 4 };
   assert.deepEqual(normaliseerEventType(vr), vr);
 });
+
+test("volgordeVasteDeelnemers: vaste plekken eerst, random daarna zonder gaten", () => {
+  const { volgordeVasteDeelnemers } = laadHelpers();
+  const namen = ["A", "B", "C", "D", "E"];
+  const uit = volgordeVasteDeelnemers(namen, ["B", "D"], () => 0);
+  assert.deepEqual(uit.slice(0, 3), ["A", "C", "E"]);
+  assert.deepEqual([...uit.slice(3)].sort(), ["B", "D"]);
+  assert.equal(uit.length, 5);
+});
+
+test("volgordeVasteDeelnemers: zonder random-namen blijft de volgorde gelijk", () => {
+  const { volgordeVasteDeelnemers } = laadHelpers();
+  assert.deepEqual(volgordeVasteDeelnemers(["A", "B", "C"], []), ["A", "B", "C"]);
+  assert.deepEqual(volgordeVasteDeelnemers(["A", "B"], undefined), ["A", "B"]);
+});

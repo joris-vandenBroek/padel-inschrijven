@@ -1188,7 +1188,7 @@ const TRANSLATIONS = {
     screenshotDesc: "Maak een afbeelding van de huidige lijst om te delen in WhatsApp.",
     deelScreenshotBtn: "📤 Deel via WhatsApp",
     vasteDeelnemersSummary: "👥 Vaste deelnemers beheren",
-    vasteDeelnemersDesc: "Deze deelnemers worden automatisch toegevoegd bij het aanmaken van een nieuwe lijst.",
+    vasteDeelnemersDesc: "Deze deelnemers worden automatisch toegevoegd bij het aanmaken van een nieuwe lijst. Vast = vaste plek in tabelvolgorde; Random = na de vaste plekken, in willekeurige volgorde.",
     naamToevoegen: "Naam toevoegen…",
     andereLijstSummary: "📂 Andere lijst openen",
     laden: "Laden…",
@@ -1384,7 +1384,7 @@ const TRANSLATIONS = {
     screenshotDesc: "Create an image of the current list to share on WhatsApp.",
     deelScreenshotBtn: "📤 Share via WhatsApp",
     vasteDeelnemersSummary: "👥 Manage regular participants",
-    vasteDeelnemersDesc: "These participants are automatically added when creating a new list.",
+    vasteDeelnemersDesc: "These participants are automatically added when creating a new list. Fixed = fixed spot in table order; Random = after the fixed spots, in random order.",
     naamToevoegen: "Add name…",
     andereLijstSummary: "📂 Open another list",
     laden: "Loading…",
@@ -1886,31 +1886,13 @@ async function initialiseerSessie(datum, title, time, eventType) {
   const et = eventType || DEFAULT_EVENT_TYPE;
   let vd = [], vdP = [], vdT = [], vdA = [], vdB = [], vdPa = [], vdPb = [];
   if (pblokken) {
-    const [sa, sb, st] = await Promise.all([
-      db.ref(`instellingen/vasteDeelnemersPerType/${et}_pa`).once("value"),
-      db.ref(`instellingen/vasteDeelnemersPerType/${et}_pb`).once("value"),
-      db.ref(`instellingen/vasteDeelnemersPerType/${et}_tennis`).once("value"),
-    ]);
-    vdPa = Array.isArray(sa.val()) ? sa.val() : [];
-    vdPb = Array.isArray(sb.val()) ? sb.val() : [];
-    vdT  = Array.isArray(st.val()) ? st.val() : [];
+    [vdPa, vdPb, vdT] = await Promise.all([`${et}_pa`, `${et}_pb`, `${et}_tennis`].map(laadVasteVolgorde));
   } else if (beide) {
-    const [sp, st] = await Promise.all([
-      db.ref(`instellingen/vasteDeelnemersPerType/${et}_padel`).once("value"),
-      db.ref(`instellingen/vasteDeelnemersPerType/${et}_tennis`).once("value"),
-    ]);
-    vdP = Array.isArray(sp.val()) ? sp.val() : [];
-    vdT = Array.isArray(st.val()) ? st.val() : [];
+    [vdP, vdT] = await Promise.all([`${et}_padel`, `${et}_tennis`].map(laadVasteVolgorde));
   } else if (split) {
-    const [sa, sb] = await Promise.all([
-      db.ref(`instellingen/vasteDeelnemersPerType/${et}_a`).once("value"),
-      db.ref(`instellingen/vasteDeelnemersPerType/${et}_b`).once("value"),
-    ]);
-    vdA = Array.isArray(sa.val()) ? sa.val() : [];
-    vdB = Array.isArray(sb.val()) ? sb.val() : [];
+    [vdA, vdB] = await Promise.all([`${et}_a`, `${et}_b`].map(laadVasteVolgorde));
   } else {
-    const snap = await db.ref(`instellingen/vasteDeelnemersPerType/${et}`).once("value");
-    vd = Array.isArray(snap.val()) ? snap.val() : [];
+    vd = await laadVasteVolgorde(et);
   }
 
   let data;
@@ -2164,7 +2146,29 @@ function plaatsInLijst(session, mainKey, reserveKey, naam, mainSize, reserveSize
   }
   return null;
 }
+// Volgorde van vaste deelnemers voor een nieuwe lijst: eerst de namen met een vaste plek
+// (in tabelvolgorde), daarna de random-namen in willekeurige volgorde, zonder lege plekken.
+function volgordeVasteDeelnemers(namen, randomNamen, rng) {
+  const rnd = rng || Math.random;
+  const set = new Set(randomNamen || []);
+  const vast = namen.filter(n => !set.has(n));
+  const willekeurig = namen.filter(n => set.has(n));
+  for (let i = willekeurig.length - 1; i > 0; i--) {
+    const j = Math.floor(rnd() * (i + 1));
+    [willekeurig[i], willekeurig[j]] = [willekeurig[j], willekeurig[i]];
+  }
+  return vast.concat(willekeurig);
+}
 // ═══ EINDE PADELBLOKKEN-HELPERS ═══
+async function laadVasteVolgorde(pad) {
+  const [s, r] = await Promise.all([
+    db.ref(`instellingen/vasteDeelnemersPerType/${pad}`).once("value"),
+    db.ref(`instellingen/vasteDeelnemersPerType/${pad}_random`).once("value"),
+  ]);
+  const namen = Array.isArray(s.val()) ? s.val() : [];
+  const rand = Array.isArray(r.val()) ? r.val() : [];
+  return volgordeVasteDeelnemers(namen, rand);
+}
 function lijstGrootte(sport) { return lijstGrootteVoor(eventConfig, sport); }
 
 function isBeideSport() { return sessieModus(eventConfig.sport, currentSession) === "beide"; }
@@ -3784,7 +3788,26 @@ async function laadVasteDeelnemers(eventType) {
     // Sync globale var voor backwards compat (initialiseerSessie leest direct, maar listener update kan verouderd zijn)
     if (vdSelectedType === urlEventType) vasteDeelnemers = vdSingle;
   }
+  // Welke namen krijgen een random plek (per lijst, opgeslagen als <pad>_random)
+  vdRandom = {};
+  const sporten = pblokken ? ["pa", "pb", "tennis"] : beide ? ["padel", "tennis"] : split ? ["a", "b"] : [null];
+  await Promise.all(sporten.map(async sp => {
+    const snap = await db.ref(vdArrPath(sp).path + "_random").once("value");
+    vdRandom[sp || ""] = Array.isArray(snap.val()) ? snap.val() : [];
+  }));
   renderVasteDeelnemers();
+}
+
+let vdRandom = {};   // { "": [namen], "pa": [namen], … } — namen met random plek
+
+function wisselVasteRandom(index, sport) {
+  const { arr, path } = vdArrPath(sport);
+  const naam = arr[index];
+  const key = sport || "";
+  const lijst = vdRandom[key] || [];
+  const nieuw = lijst.includes(naam) ? lijst.filter(n => n !== naam) : lijst.concat(naam);
+  vdRandom[key] = nieuw;
+  db.ref(path + "_random").set(nieuw).then(renderVasteDeelnemers);
 }
 
 function renderVasteDeelnemers() {
@@ -3836,7 +3859,11 @@ function renderVdLijst(containerId, arr, sport) {
   arr.forEach((naam, i) => {
     const row = document.createElement("div");
     row.style.cssText = "display:flex;align-items:center;gap:8px;background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:7px 10px;font-size:13px;";
-    row.innerHTML = `<span style="flex:1;">${naam}</span><button onclick="verwijderVasteDeelnemer(${i},${sport ? `'${sport}'` : "null"})" style="background:transparent;border:none;color:var(--ink-light);cursor:pointer;font-size:16px;padding:0 4px;">✕</button>`;
+    const isRandom = (vdRandom[sport || ""] || []).includes(naam);
+    const sp = sport ? `'${sport}'` : "null";
+    const titel = lang === "en" ? "Click to switch between fixed and random spot" : "Klik om te wisselen tussen vaste en random plek";
+    const tekst = isRandom ? (lang === "en" ? "🎲 Random" : "🎲 Random") : (lang === "en" ? "📌 Fixed" : "📌 Vast");
+    row.innerHTML = `<span style="flex:1;">${naam}</span><button title="${titel}" onclick="wisselVasteRandom(${i},${sp})" style="background:${isRandom ? "var(--accent-light, #fde8e8)" : "transparent"};border:1px solid var(--border);border-radius:6px;color:var(--ink-light);cursor:pointer;font-size:11px;padding:2px 8px;">${tekst}</button><button onclick="verwijderVasteDeelnemer(${i},${sport ? `'${sport}'` : "null"})" style="background:transparent;border:none;color:var(--ink-light);cursor:pointer;font-size:16px;padding:0 4px;">✕</button>`;
     el.appendChild(row);
   });
 }
@@ -3883,6 +3910,11 @@ function verwijderVasteDeelnemer(index, sport) {
   const { arr, path } = vdArrPath(sport);
   const naam = arr[index];
   arr.splice(index, 1);
+  const key = sport || "";
+  if ((vdRandom[key] || []).includes(naam)) {
+    vdRandom[key] = vdRandom[key].filter(n => n !== naam);
+    db.ref(path + "_random").set(vdRandom[key]);
+  }
   db.ref(path).set(arr).then(() => {
     if (vdSelectedType === urlEventType && !sport) vasteDeelnemers = arr;
     renderVasteDeelnemers();
