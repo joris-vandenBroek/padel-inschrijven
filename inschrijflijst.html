@@ -1188,7 +1188,7 @@ const TRANSLATIONS = {
     screenshotDesc: "Maak een afbeelding van de huidige lijst om te delen in WhatsApp.",
     deelScreenshotBtn: "📤 Deel via WhatsApp",
     vasteDeelnemersSummary: "👥 Vaste deelnemers beheren",
-    vasteDeelnemersDesc: "Deze deelnemers worden automatisch toegevoegd bij het aanmaken van een nieuwe lijst. Vast = vaste plek in tabelvolgorde; Random = na de vaste plekken, in willekeurige volgorde.",
+    vasteDeelnemersDesc: "Deze deelnemers worden automatisch toegevoegd bij het aanmaken van een nieuwe lijst. Vast = vaste plek in tabelvolgorde; Random = komt er na elke 2-3 handmatige inschrijvingen bij (uiterlijk 2 uur na het aanmaken van de lijst).",
     naamToevoegen: "Naam toevoegen…",
     andereLijstSummary: "📂 Andere lijst openen",
     laden: "Laden…",
@@ -1384,7 +1384,7 @@ const TRANSLATIONS = {
     screenshotDesc: "Create an image of the current list to share on WhatsApp.",
     deelScreenshotBtn: "📤 Share via WhatsApp",
     vasteDeelnemersSummary: "👥 Manage regular participants",
-    vasteDeelnemersDesc: "These participants are automatically added when creating a new list. Fixed = fixed spot in table order; Random = after the fixed spots, in random order.",
+    vasteDeelnemersDesc: "These participants are automatically added when creating a new list. Fixed = fixed spot in table order; Random = added after every 2-3 manual sign-ups (at the latest 2 hours after the list is created).",
     naamToevoegen: "Add name…",
     andereLijstSummary: "📂 Open another list",
     laden: "Loading…",
@@ -1884,7 +1884,8 @@ async function initialiseerSessie(datum, title, time, eventType) {
 
   // Laad vaste deelnemers voor het juiste event type
   const et = eventType || DEFAULT_EVENT_TYPE;
-  let vd = [], vdP = [], vdT = [], vdA = [], vdB = [], vdPa = [], vdPb = [];
+  const nul = { vast: [], random: [] };
+  let vd = nul, vdP = nul, vdT = nul, vdA = nul, vdB = nul, vdPa = nul, vdPb = nul;
   if (pblokken) {
     [vdPa, vdPb, vdT] = await Promise.all([`${et}_pa`, `${et}_pb`, `${et}_tennis`].map(laadVasteVolgorde));
   } else if (beide) {
@@ -1895,39 +1896,54 @@ async function initialiseerSessie(datum, title, time, eventType) {
     vd = await laadVasteVolgorde(et);
   }
 
+  const uitgesteld = {};
+  const voegUitgesteldToe = (doel, key, vl, size) => {
+    const u = maakUitgesteld(vl.random, Math.min(vl.vast.length, size), size, Date.now());
+    if (u) doel[key] = u;
+  };
   let data;
   if (pblokken) {
     const [specPa, specPb, specT] = padelblokkenSpecs(ec);
     const main_pa = leeg(specPa.mainSize), main_pb = leeg(specPb.mainSize), main_tennis = leeg(specT.mainSize);
-    vdPa.slice(0, specPa.mainSize).forEach((naam, i) => { main_pa[i] = naam; });
-    vdPb.slice(0, specPb.mainSize).forEach((naam, i) => { main_pb[i] = naam; });
-    vdT.slice(0, specT.mainSize).forEach((naam, i) => { main_tennis[i] = naam; });
+    vdPa.vast.slice(0, specPa.mainSize).forEach((naam, i) => { main_pa[i] = naam; });
+    vdPb.vast.slice(0, specPb.mainSize).forEach((naam, i) => { main_pb[i] = naam; });
+    vdT.vast.slice(0, specT.mainSize).forEach((naam, i) => { main_tennis[i] = naam; });
+    voegUitgesteldToe(uitgesteld, "main_pa", vdPa, specPa.mainSize);
+    voegUitgesteldToe(uitgesteld, "main_pb", vdPb, specPb.mainSize);
+    voegUitgesteldToe(uitgesteld, "main_tennis", vdT, specT.mainSize);
     data = { title, time, eventType: eventType || DEFAULT_EVENT_TYPE,
       main_pa, reserve_pa: leeg(specPa.reserveSize), main_pb, reserve_pb: leeg(specPb.reserveSize),
       main_tennis, reserve_tennis: leeg(specT.reserveSize),
       aangemaaktOp: firebase.database.ServerValue.TIMESTAMP };
   } else if (beide) {
     const main_padel = leeg(s), main_tennis = leeg(s);
-    vdP.slice(0, s).forEach((naam, i) => { main_padel[i] = naam; });
-    vdT.slice(0, s).forEach((naam, i) => { main_tennis[i] = naam; });
+    vdP.vast.slice(0, s).forEach((naam, i) => { main_padel[i] = naam; });
+    vdT.vast.slice(0, s).forEach((naam, i) => { main_tennis[i] = naam; });
+    voegUitgesteldToe(uitgesteld, "main_padel", vdP, s);
+    voegUitgesteldToe(uitgesteld, "main_tennis", vdT, s);
     data = { title, time, eventType: eventType || DEFAULT_EVENT_TYPE,
       main_padel, reserve_padel: leeg(r), main_tennis, reserve_tennis: leeg(r),
       aangemaaktOp: firebase.database.ServerValue.TIMESTAMP };
   } else if (split) {
     const main_a = leeg(ec.blokA.mainSize), main_b = leeg(ec.blokB.mainSize);
-    vdA.slice(0, ec.blokA.mainSize).forEach((naam, i) => { main_a[i] = naam; });
-    vdB.slice(0, ec.blokB.mainSize).forEach((naam, i) => { main_b[i] = naam; });
+    vdA.vast.slice(0, ec.blokA.mainSize).forEach((naam, i) => { main_a[i] = naam; });
+    vdB.vast.slice(0, ec.blokB.mainSize).forEach((naam, i) => { main_b[i] = naam; });
+    voegUitgesteldToe(uitgesteld, "main_a", vdA, ec.blokA.mainSize);
+    voegUitgesteldToe(uitgesteld, "main_b", vdB, ec.blokB.mainSize);
     data = { title, time, eventType: eventType || DEFAULT_EVENT_TYPE,
       main_a, reserve_a: {}, main_b, reserve_b: {},
       aangemaaktOp: firebase.database.ServerValue.TIMESTAMP };
   } else {
     const main = leeg(s), reserve = leeg(r);
-    vd.slice(0, s).forEach((naam, i) => { main[i] = naam; });
+    vd.vast.slice(0, s).forEach((naam, i) => { main[i] = naam; });
+    voegUitgesteldToe(uitgesteld, "main", vd, s);
     data = { title, time, eventType: eventType || DEFAULT_EVENT_TYPE, main, reserve,
       aangemaaktOp: firebase.database.ServerValue.TIMESTAMP };
   }
+  if (Object.keys(uitgesteld).length) data.uitgesteld = uitgesteld;
   await db.ref(`sessies/${datum}`).set(data);
-  return pblokken ? vdPa.length + vdPb.length + vdT.length : beide ? vdP.length + vdT.length : split ? vdA.length + vdB.length : vd.length;
+  const tel = v => v.vast.length + v.random.length;
+  return pblokken ? tel(vdPa) + tel(vdPb) + tel(vdT) : beide ? tel(vdP) + tel(vdT) : split ? tel(vdA) + tel(vdB) : tel(vd);
 }
 
 // ═══ HULPFUNCTIES ═══════════════════════════════════════
@@ -2149,7 +2165,7 @@ function plaatsInLijst(session, mainKey, reserveKey, naam, mainSize, reserveSize
 // Volgorde van vaste deelnemers voor een nieuwe lijst: eerst de namen met een vaste plek
 // (in tabelvolgorde), daarna de random-namen in willekeurige volgorde, zonder lege plekken.
 // `vorige` = random-volgorde van de vorige lijst; de nieuwe volgorde wijkt daar altijd van af.
-function volgordeVasteDeelnemers(namen, randomNamen, rng, vorige) {
+function splitsVasteDeelnemers(namen, randomNamen, rng, vorige) {
   const rnd = rng || Math.random;
   const set = new Set(randomNamen || []);
   const vast = namen.filter(n => !set.has(n));
@@ -2172,7 +2188,67 @@ function volgordeVasteDeelnemers(namen, randomNamen, rng, vorige) {
   if (willekeurig.length > 1 && gelijk(willekeurig, eerder)) {
     willekeurig = willekeurig.slice(1).concat(willekeurig[0]);
   }
-  return vast.concat(willekeurig);
+  return { vast, random: willekeurig };
+}
+function volgordeVasteDeelnemers(namen, randomNamen, rng, vorige) {
+  const { vast, random } = splitsVasteDeelnemers(namen, randomNamen, rng, vorige);
+  return vast.concat(random);
+}
+
+// ── Uitgestelde random-vaste deelnemers ──
+// Staan in session.uitgesteld[mainKey] = { namen, teller, volgendeNa, deadline } en komen pas op de lijst
+// na 2 of 3 handmatige inschrijvingen (of uiterlijk op de deadline). Hun plek blijft ondertussen gereserveerd.
+const _naarLijst = v => Array.isArray(v) ? v.slice() : Object.values(v || {});
+const _aantalGevuld = (obj, size) => { let n = 0; for (let i = 0; i < size; i++) if (obj && obj[i] && String(obj[i]).trim()) n++; return n; };
+const _tweeOfDrie = rnd => (rnd || Math.random)() < 0.5 ? 2 : 3;
+
+function maakUitgesteld(randomNamen, vastAantal, mainSize, nu, rnd) {
+  const namen = randomNamen.slice(0, Math.max(0, mainSize - vastAantal));
+  if (!namen.length) return null;
+  return { namen, teller: 0, volgendeNa: _tweeOfDrie(rnd), deadline: nu + 2 * 60 * 60 * 1000 };
+}
+
+// Aantal main-plekken dat nog voor handmatige inschrijvers openstaat (rekening houdend met gereserveerde plekken).
+function vrijVoorHandmatig(session, mainKey, mainSize, naam) {
+  const u = session && session.uitgesteld && session.uitgesteld[mainKey];
+  const gereserveerd = u ? _naarLijst(u.namen).filter(n => !naam || n.trim().toLowerCase() !== naam.trim().toLowerCase()).length : 0;
+  return mainSize - gereserveerd - _aantalGevuld(session && session[mainKey], mainSize);
+}
+
+// Zet 1 (of alle) uitgestelde namen op de lijst.
+function plaatsUitgesteld(session, mainKey, reserveKey, mainSize, reserveSize, alle, rnd) {
+  const u = session.uitgesteld && session.uitgesteld[mainKey];
+  if (!u) return session;
+  const namen = _naarLijst(u.namen);
+  const n = alle ? namen.length : 1;
+  for (let i = 0; i < n && namen.length; i++) {
+    plaatsInLijst(session, mainKey, reserveKey, namen.shift(), mainSize, reserveSize);
+  }
+  if (namen.length) { u.namen = namen; u.teller = 0; u.volgendeNa = _tweeOfDrie(rnd); }
+  else delete session.uitgesteld[mainKey];
+  if (!Object.keys(session.uitgesteld).length) delete session.uitgesteld;
+  return session;
+}
+
+// Handmatig inschrijven; voegt zo nodig een uitgestelde deelnemer in. Geeft null als er geen plek is.
+function plaatsMetUitgesteld(session, mainKey, reserveKey, naam, mainSize, reserveSize, rnd) {
+  let u = session.uitgesteld && session.uitgesteld[mainKey];
+  if (!u) return plaatsInLijst(session, mainKey, reserveKey, naam, mainSize, reserveSize);
+  // Stond deze persoon nog als uitgesteld? Dan is die nu handmatig ingeschreven.
+  u.namen = _naarLijst(u.namen).filter(n => n.trim().toLowerCase() !== naam.trim().toLowerCase());
+  if (!u.namen.length) { delete session.uitgesteld[mainKey]; if (!Object.keys(session.uitgesteld).length) delete session.uitgesteld; u = null; }
+  if (!u) return plaatsInLijst(session, mainKey, reserveKey, naam, mainSize, reserveSize);
+
+  const metMain = vrijVoorHandmatig(session, mainKey, mainSize) > 0;
+  const r = metMain
+    ? plaatsInLijst(session, mainKey, reserveKey, naam, mainSize, 0)
+    : plaatsInLijst(session, mainKey, reserveKey, naam, 0, reserveSize);
+  if (!r) return null;
+  if (metMain) u.teller = (u.teller || 0) + 1;
+  const resterend = vrijVoorHandmatig(session, mainKey, mainSize);
+  if (resterend <= 0) return plaatsUitgesteld(session, mainKey, reserveKey, mainSize, reserveSize, true, rnd);
+  if (u.teller >= u.volgendeNa) return plaatsUitgesteld(session, mainKey, reserveKey, mainSize, reserveSize, false, rnd);
+  return session;
 }
 // ═══ EINDE PADELBLOKKEN-HELPERS ═══
 async function laadVasteVolgorde(pad) {
@@ -2185,13 +2261,40 @@ async function laadVasteVolgorde(pad) {
   const namen = Array.isArray(s.val()) ? s.val() : [];
   const rand = Array.isArray(r.val()) ? r.val() : [];
   const vorige = Array.isArray(l.val()) ? l.val() : [];
-  const uit = volgordeVasteDeelnemers(namen, rand, null, vorige);
+  const uit = splitsVasteDeelnemers(namen, rand, null, vorige);
   // Onthoud de gekozen random-volgorde, zodat de volgende lijst anders wordt.
-  const gekozen = uit.filter(n => rand.includes(n));
-  await db.ref(`${basis}_randomLaatste`).set(gekozen);
-  return uit;
+  await db.ref(`${basis}_randomLaatste`).set(uit.random);
+  return uit;   // { vast, random }
 }
 function lijstGrootte(sport) { return lijstGrootteVoor(eventConfig, sport); }
+
+// Vangnet: is de deadline van uitgestelde random-vaste deelnemers verstreken, dan worden ze alsnog geplaatst.
+// Draait bij elke sessie-update en elke minuut; de transactie is idempotent, dus meerdere gelijktijdige
+// bezoekers kunnen elkaar niet in de weg zitten.
+let _uitgesteldBezig = false;
+function controleerUitgesteld() {
+  const u = currentSession && currentSession.uitgesteld;
+  if (!u || _uitgesteldBezig || !currentDate) return;
+  const nu = Date.now();
+  if (!Object.values(u).some(x => x && x.deadline <= nu)) return;
+  _uitgesteldBezig = true;
+  db.ref(`sessies/${currentDate}`).transaction(session => {
+    if (!session || !session.uitgesteld) return;
+    const nu2 = Date.now();
+    let gewijzigd = false;
+    Object.keys(session.uitgesteld).forEach(mainKey => {
+      const x = session.uitgesteld && session.uitgesteld[mainKey];
+      if (!x || x.deadline > nu2) return;
+      const sport = mainKey === "main" ? undefined : mainKey.slice(5);
+      const maat = lijstGrootte(sport);
+      const reserveKey = sport ? `reserve_${sport}` : "reserve";
+      plaatsUitgesteld(session, mainKey, reserveKey, maat.mainSize, maat.reserveSize, true);
+      gewijzigd = true;
+    });
+    return gewijzigd ? session : undefined;
+  }, () => { _uitgesteldBezig = false; });
+}
+setInterval(controleerUitgesteld, 60000);
 
 function isBeideSport() { return sessieModus(eventConfig.sport, currentSession) === "beide"; }
 function isPadelblokkenSport() { return sessieModus(eventConfig.sport, currentSession) === "padelblokken"; }
@@ -2200,6 +2303,7 @@ function render() {
   if (!currentSession) return;
   updateVerlopenState();
   updateViewBanner();
+  controleerUitgesteld();
 
   const beide = isBeideSport();
   const split = isSplitSport();
@@ -2806,7 +2910,7 @@ function joinFirstFree(sport) {
   }
 
   const maat = lijstGrootte(sport);
-  const mainVrij    = slotArray(currentSession[mainKey],    maat.mainSize).some(n => !n || !n.trim());
+  const mainVrij    = vrijVoorHandmatig(currentSession, mainKey, maat.mainSize, identity) > 0;
   const reserveVrij = slotArray(currentSession[reserveKey], maat.reserveSize).some(n => !n || !n.trim());
   if (!mainVrij && !reserveVrij) { showToast(t("geenPlek")); return; }
 
@@ -2887,7 +2991,7 @@ function doJoinTransaction(sport) {
   db.ref(`sessies/${currentDate}`).transaction(session => {
     if (!session) return;
     // undefined (niet null) laat Firebase de transactie afbreken
-    return plaatsInLijst(session, mainKey, reserveKey, identity, maat.mainSize, maat.reserveSize) || undefined;
+    return plaatsMetUitgesteld(session, mainKey, reserveKey, identity, maat.mainSize, maat.reserveSize) || undefined;
   }, (error, committed, snapshot) => {
     if (error)      { showToast(t("foutInschrijven")); return; }
     if (!committed) { showToast(t("geenPlek")); return; }

@@ -187,3 +187,42 @@ test("volgordeVasteDeelnemers: random-volgorde wijkt af van de vorige lijst", ()
   const uit = volgordeVasteDeelnemers(["B", "C"], ["B", "C"], () => 0.999, ["B", "C"]);
   assert.notDeepEqual(uit, ["B", "C"]);
 });
+
+test("uitgestelde random-vaste deelnemers komen tussen de handmatige inschrijvingen", () => {
+  const { plaatsMetUitgesteld, maakUitgesteld } = laadHelpers();
+  const rnd = () => 0; // volgendeNa = 2
+  const u = maakUitgesteld(["R1", "R2"], 2, 8, 1000, rnd);
+  assert.equal(u.deadline, 1000 + 2 * 3600 * 1000);
+  assert.equal(u.volgendeNa, 2);
+  const s = { main: { 0: "V1", 1: "V2", 2: "", 3: "", 4: "", 5: "", 6: "", 7: "" }, reserve: { 0: "", 1: "" }, uitgesteld: { main: u } };
+  for (const n of ["M1", "M2", "M3", "M4"]) assert.ok(plaatsMetUitgesteld(s, "main", "reserve", n, 8, 2, rnd));
+  const namen = Object.values(s.main).filter(Boolean);
+  assert.deepEqual(namen, ["V1", "V2", "M1", "M2", "R1", "M3", "M4", "R2"]);
+  assert.equal(s.uitgesteld, undefined);
+});
+
+test("uitgestelde plekken blijven gereserveerd; bij volle lijst komen ze er alsnog op", () => {
+  const { plaatsMetUitgesteld, vrijVoorHandmatig } = laadHelpers();
+  const rnd = () => 0.99; // volgendeNa = 3
+  const s = { main: { 0: "V1", 1: "", 2: "", 3: "" }, reserve: { 0: "", 1: "" },
+    uitgesteld: { main: { namen: ["R1"], teller: 0, volgendeNa: 3, deadline: 1 } } };
+  assert.equal(vrijVoorHandmatig(s, "main", 4), 2);
+  plaatsMetUitgesteld(s, "main", "reserve", "M1", 4, 2, rnd);
+  plaatsMetUitgesteld(s, "main", "reserve", "M2", 4, 2, rnd);
+  // lijst is nu vol voor handmatigen: R1 wordt direct geplaatst
+  assert.deepEqual(Object.values(s.main), ["V1", "M1", "M2", "R1"]);
+  plaatsMetUitgesteld(s, "main", "reserve", "M3", 4, 2, rnd);
+  assert.equal(s.reserve[0], "M3");
+});
+
+test("plaatsUitgesteld(alle) zet alles neer en ruimt op; handmatig inschrijven haalt de naam uit uitgesteld", () => {
+  const { plaatsUitgesteld, plaatsMetUitgesteld } = laadHelpers();
+  const s = { main: { 0: "", 1: "", 2: "" }, reserve: {}, uitgesteld: { main: { namen: ["R1", "R2"], teller: 0, volgendeNa: 2, deadline: 1 } } };
+  plaatsUitgesteld(s, "main", "reserve", 3, 0, true);
+  assert.deepEqual(Object.values(s.main).slice(0, 2), ["R1", "R2"]);
+  assert.equal(s.uitgesteld, undefined);
+  const t = { main: { 0: "", 1: "", 2: "" }, reserve: {}, uitgesteld: { main: { namen: ["R1"], teller: 0, volgendeNa: 2, deadline: 1 } } };
+  plaatsMetUitgesteld(t, "main", "reserve", "R1", 3, 0);
+  assert.equal(t.uitgesteld, undefined);
+  assert.equal(t.main[0], "R1");
+});
