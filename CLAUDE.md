@@ -76,6 +76,8 @@ instellingen/
     dinsdag_losse_pols_pb: ["Naam", …]      ← padelblokken, padel blok 2 (tennis gebruikt _tennis)
     vrijdagmorgen_2_blokken_a: ["Naam", …]  ← split-sport, blok A
     vrijdagmorgen_2_blokken_b: ["Naam", …]  ← split-sport, blok B
+    <pad>_random: ["Naam", …]              ← welke vaste deelnemers van die lijst random geplaatst worden
+    <pad>_randomLaatste: ["Naam", …]       ← laatst gekozen random-volgorde (volgende lijst wijkt hiervan af)
   eventTypes/
     <id>/ { …config fields… }
 
@@ -88,6 +90,7 @@ sessies/
     reserve_padel/ …
     main_tennis/ …
     reserve_tennis/ …
+    uitgesteld/ { <mainKey>: { namen, teller, volgendeNa, deadline } }  ← random-vaste deelnemers die nog niet op de lijst staan
     main_pa/ reserve_pa/ main_pb/ reserve_pb/ ← padelblokken (vaste grootte, reserve 2); tennis blijft main_tennis/reserve_tennis
     main_a/ { 0..N: naam }         ← split-sport, blok A (reserve_a onbeperkt)
     reserve_a/ …
@@ -164,6 +167,33 @@ toont een **zachte, wegklikbare** banner (`#inappBanner`) — het blokkeert niet
 via de user agent is principieel onbetrouwbaar: de iOS-UA van WhatsApp bevat gewoon
 `Version/16.3`, en SFSafariViewController is per ontwerp niet van echte Safari te
 onderscheiden. Bouw hier dus nooit een blokkade op; de app moet het overal gewoon doen.
+
+### Vaste en random-vaste deelnemers
+
+Per vaste deelnemer (in het beheer, per lijst) kies je **📌 Vast** (standaard) of **🎲 Random**. Op de
+inschrijflijst zelf is er geen verschil te zien tussen vaste, random-vaste en zelf ingeschreven deelnemers.
+
+- **Opslag:** de namen blijven in `instellingen/vasteDeelnemersPerType/<pad>` (array, tabelvolgorde). De random-namen staan
+  apart in `<pad>_random` (array met namen) en de laatst gekozen random-volgorde in `<pad>_randomLaatste`. Zonder
+  `_random` gedraagt een lijst zich als vroeger (alles vast). Verwijderen uit de tabel haalt de naam ook uit `_random`.
+- **Vaste plekken:** staan bij het aanmaken meteen op de lijst, in tabelvolgorde.
+- **Random-vaste deelnemers:** `splitsVasteDeelnemers()` husselt ze per nieuwe lijst en zorgt dat de volgorde altijd
+  afwijkt van de vorige lijst (`_randomLaatste`; bij 2 namen wisselt het dus elke week). Ze komen **niet** direct op de lijst
+  maar in `sessies/<datum>/uitgesteld/<mainKey> = { namen, teller, volgendeNa, deadline }`.
+- **Invoegen:** na elke 2 of 3 (`volgendeNa`, telkens willekeurig opnieuw gekozen) handmatige inschrijvingen komt er één
+  uitgestelde naam op de eerstvolgende vrije hoofdplek, zodat ze niet achter elkaar staan. Doe dit alleen via
+  `plaatsMetUitgesteld()` (in de transactie van `doJoinTransaction` en in beide admin-toevoegpaden).
+- **Gereserveerde plekken:** zolang er namen uitgesteld zijn blijven hun plekken vrij: `vrijVoorHandmatig()` trekt ze af
+  (gebruikt door `joinFirstFree`), en `verwijderUitLijst()` schuift geen reserve door naar zo'n plek. Is er voor
+  handmatige inschrijvers geen ruimte meer, dan worden de overgebleven namen meteen geplaatst.
+- **Deadline:** uiterlijk 2 uur na het aanmaken van de lijst (`aangemaaktOp`, niet het activeren of delen) worden de
+  overgeblevenen alsnog geplaatst door `controleerUitgesteld()` (bij elke `render()` en elke minuut). Er is geen server:
+  het gebeurt zodra een bezoeker de pagina open heeft. De transactie is idempotent.
+- **Reserve:** is de hoofdlijst vol, dan komt een uitgestelde naam als gewone reserve achteraan de reservelijst
+  (`plaatsUitgesteld`); is er ook geen reserveplek, dan blijft hij uitgesteld. Zo is het bewust gekozen.
+- **Waar het wel/niet voor geldt:** vrijdag blok A heeft random-namen; dinsdag Losse Pols is bewust alleen vast.
+- **Tests:** `node --test tests/padelblokken.test.mjs` dekt de pure helpers (`splitsVasteDeelnemers`, `maakUitgesteld`,
+  `vrijVoorHandmatig`, `plaatsUitgesteld`, `plaatsMetUitgesteld`).
 
 ### Automatisering
 
