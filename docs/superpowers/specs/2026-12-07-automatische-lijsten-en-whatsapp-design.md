@@ -188,7 +188,14 @@ De tijd (hier 9:00 – 12:00) komt uit de sessie en hangt af van open punt 2.
 Een voorbeeldkaart verschijnt niet vanzelf bij een bericht van de bot; de spike onderzoekt of die
 meegegeven kan worden. Zo niet, dan blijft de tekst zonder kaart.
 
-## Open punten
+## Besloten tijden (Joris, 2026-12-07)
+- Dinsdagbericht: **19:30 – 21:30 uur** (de configuratie klopt, het oude bericht van 20:00 – 21:00 was verouderd).
+- Vrijdag: blokken **9:00–10:30 en 10:30–12:00** (de configuratie klopt). Het vrijdagbericht noemt
+  dus 9:00 – 12:00 uur. De `og:description` in `inschrijflijst.html` (regel 10) noemt nog
+  „9:00-11:30 of 11:30-12:00” en is dus fout; die tekst bepaalt de voorbeeldkaart in WhatsApp.
+  Aanpassen is een kleine app-wijziging buiten dit ontwerp, alleen op verzoek van Joris.
+
+## Open punten (vervallen, hieronder ter historie)
 1. **Tijden in het dinsdagbericht:** het huidige bericht noemt 20:00 – 21:00 uur, de configuratie
    en het ontwerp van 2026-12-06 hebben 19:30 – 21:30 (blokken 19:30–20:30 en 20:30–21:30, tennis
    20:00–21:30). Welke tijd komt in het bericht? Voorstel: de sessietijd uit de configuratie.
