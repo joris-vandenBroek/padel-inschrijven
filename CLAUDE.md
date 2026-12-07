@@ -165,6 +165,15 @@ via de user agent is principieel onbetrouwbaar: de iOS-UA van WhatsApp bevat gew
 `Version/16.3`, en SFSafariViewController is per ontwerp niet van echte Safari te
 onderscheiden. Bouw hier dus nooit een blokkade op; de app moet het overal gewoon doen.
 
+### Automatisering
+
+De lijsten worden automatisch aangemaakt en aangekondigd door de **privé-repo `joris-vandenBroek/padel-automatisering`** (lokaal `C:ProjectenETV-Volleypadel-automatisering`), via GitHub Actions: vrijdaglijst op dinsdag 14:00, Losse Pols op dinsdag 21:30 (Europe/Amsterdam) voor de dinsdag een week later; daarna een bericht met pin (7 dagen) in de WhatsApp-groep via een apart bot-account ("Padel bot", eSIM). Ontwerp en plan: `docs/superpowers/specs/2026-12-07-automatische-lijsten-en-whatsapp-design.md` en `docs/superpowers/plans/2026-12-07-automatische-lijsten-en-whatsapp.md`.
+
+- **Sessieformaat:** wijzig je in deze app `initialiseerSessie`, `normaliseerEventType`, het sessieformaat of de vaste-deelnemers-paden (`instellingen/vasteDeelnemersPerType/…`), pas dan ook `lib/sessie.mjs` in de automatiseringsrepo aan, anders maakt de bot lijsten in het oude formaat.
+- **Schrijft alleen nieuw:** de bot overschrijft of verwijdert nooit een bestaande sessie en zet de actieve datum nooit terug.
+- **Status:** go/no-go A (spike) is gehaald op 2026-12-07; Losse Pols draait vanaf 2026-12-08 in de echte groep, vrijdag eerst na een geslaagde dinsdagtest.
+- **Open aandachtspunt:** de Firebase-databaseregels zijn open (lezen en schrijven); admin-wachtwoorden staan mogelijk leesbaar. Apart oppakken.
+
 ### Role-based access control
 
 Admins hebben een `eventTypes` veld: `"*"` = superadmin (Joris van den Broek), array van IDs = beperkte toegang. Helper `heeftToegang(id)` controleert dit. Secties "Beheerders" en "Evenement types" zijn alleen zichtbaar voor superadmin (`.superadmin-only` class). Dropdowns voor nieuwe lijst, andere lijst openen en vaste deelnemers worden gefilterd op `heeftToegang()`.
