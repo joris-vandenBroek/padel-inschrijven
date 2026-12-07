@@ -2137,7 +2137,10 @@ function verwijderUitLijst(session, { mainKey, reserveKey, listType, idx, mainSi
     const eersteR = opVolgorde(session[reserveKey]).find(k => !leeg(session[reserveKey][k]));
     if (eersteR !== undefined) {
       const leegM = opVolgorde(session[mainKey]).find(k => leeg(session[mainKey][k]));
-      if (leegM !== undefined) {
+      // Plekken die voor uitgestelde random-vaste deelnemers zijn gereserveerd, schuiven niet door.
+      const gereserveerd = session.uitgesteld && session.uitgesteld[mainKey] ? _naarLijst(session.uitgesteld[mainKey].namen).length : 0;
+      const vrij = mainSize - _aantalGevuld(session[mainKey], mainSize);
+      if (leegM !== undefined && vrij > gereserveerd) {
         session[mainKey][leegM] = session[reserveKey][eersteR];
         session[reserveKey] = shiftUp(session[reserveKey], +eersteR, resGrootte());
       }
@@ -2221,8 +2224,11 @@ function plaatsUitgesteld(session, mainKey, reserveKey, mainSize, reserveSize, a
   if (!u) return session;
   const namen = _naarLijst(u.namen);
   const n = alle ? namen.length : 1;
+  // Alleen op een hoofdplek: een random-vaste deelnemer mag nooit op de reserve terechtkomen.
+  // Is er (nog) geen vrije hoofdplek, dan blijft de naam uitgesteld staan.
   for (let i = 0; i < n && namen.length; i++) {
-    plaatsInLijst(session, mainKey, reserveKey, namen.shift(), mainSize, reserveSize);
+    if (!plaatsInLijst(session, mainKey, reserveKey, namen[0], mainSize, 0)) break;
+    namen.shift();
   }
   if (namen.length) { u.namen = namen; u.teller = 0; u.volgendeNa = _tweeOfDrie(rnd); }
   else delete session.uitgesteld[mainKey];
@@ -3166,6 +3172,9 @@ function confirmAdminAdd() {
     }
     db.ref(`sessies/${currentDate}`).transaction(session => {
       if (!session) return;
+      if (session.uitgesteld && session.uitgesteld[mainKey]) {
+        return plaatsMetUitgesteld(session, mainKey, reserveKey, naam, mainSize, 1000000) || undefined;
+      }
       for (let i = 0; i < mainSize; i++) {
         if (!session[mainKey][i] || !session[mainKey][i].trim()) { session[mainKey][i] = naam; return session; }
       }
@@ -3211,6 +3220,10 @@ function confirmAdminAdd() {
   db.ref(`sessies/${currentDate}`).transaction(session => {
     if (!session) return;
     if (!session[mainKey]) session[mainKey] = {};
+    // Staan er uitgestelde random-vaste deelnemers? Dan blijven hun plekken vrij (admin telt als handmatig).
+    if (session.uitgesteld && session.uitgesteld[mainKey]) {
+      return plaatsMetUitgesteld(session, mainKey, reserveKey, naam, lijstGrootte(sport).mainSize, 1000000) || undefined;
+    }
     for (let i = 0; i < lijstGrootte(sport).mainSize; i++) {
       if (!session[mainKey][i] || !session[mainKey][i].trim()) { session[mainKey][i] = naam; return session; }
     }

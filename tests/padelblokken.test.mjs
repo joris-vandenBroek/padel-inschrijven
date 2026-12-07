@@ -226,3 +226,23 @@ test("plaatsUitgesteld(alle) zet alles neer en ruimt op; handmatig inschrijven h
   assert.equal(t.uitgesteld, undefined);
   assert.equal(t.main[0], "R1");
 });
+
+test("random-vaste deelnemers komen nooit op de reserve", () => {
+  const { plaatsUitgesteld, plaatsMetUitgesteld, verwijderUitLijst } = laadHelpers();
+  // main vol (door admin), reserve beschikbaar: uitgestelde blijft uitgesteld, niet naar reserve
+  const s = { main: { 0: "A", 1: "B" }, reserve: { 0: "", 1: "" }, uitgesteld: { main: { namen: ["R1"], teller: 0, volgendeNa: 2, deadline: 1 } } };
+  plaatsUitgesteld(s, "main", "reserve", 2, 2, true);
+  assert.deepEqual(Object.values(s.reserve).filter(Boolean), []);
+  assert.deepEqual(s.uitgesteld.main.namen, ["R1"]);
+  // admin voegt toe met gereserveerde plek: admin gaat naar reserve, plek blijft vrij voor R1
+  const t = { main: { 0: "A", 1: "", 2: "" }, reserve: {}, uitgesteld: { main: { namen: ["R1", "R2"], teller: 0, volgendeNa: 3, deadline: 1 } } };
+  plaatsMetUitgesteld(t, "main", "reserve", "Admin1", 3, 1000000);
+  // 3 plekken, 1 bezet, 2 gereserveerd -> Admin1 naar reserve, R1 en R2 krijgen meteen hun plek
+  assert.deepEqual(Object.values(t.main), ["A", "R1", "R2"]);
+  assert.equal(t.reserve[0], "Admin1");
+  // uitschrijven schuift reserve niet door naar een gereserveerde plek
+  const u = { main: { 0: "A", 1: "B", 2: "" }, reserve: { 0: "X", 1: "" }, uitgesteld: { main: { namen: ["R1"], teller: 0, volgendeNa: 2, deadline: 1 } } };
+  verwijderUitLijst(u, { mainKey: "main", reserveKey: "reserve", listType: "main", idx: 0, mainSize: 3, reserveSize: 2 });
+  assert.equal(u.reserve[0], "X");
+  assert.deepEqual(Object.values(u.main).filter(Boolean), ["B"]);
+});
