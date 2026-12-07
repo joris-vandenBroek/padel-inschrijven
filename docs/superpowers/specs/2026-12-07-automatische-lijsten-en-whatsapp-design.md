@@ -1,6 +1,10 @@
 # Automatische lijsten en WhatsApp-melding (ontwerp)
 
-Datum: 2026-12-07 — status: **concept, nog niet goedgekeurd**
+Datum: 2026-12-07 — status: **goedgekeurd door Joris (2026-12-07)**
+
+Wijziging na goedkeuring: het vrijdagbericht gebruikt de korte link `https://tinyurl.com/padel-inschrijven`
+(die stuurt sinds commit c499483 door naar de vrijdaglijst met twee blokken), niet de lange GitHub-link
+uit het voorbeeld hieronder. Dinsdag blijft `https://tinyurl.com/DeLossePols`.
 
 ## Aanleiding en doel
 Elke dinsdagmiddag zet Joris handmatig de vrijdaglijst klaar en plaatst hij de WhatsApp-link.
