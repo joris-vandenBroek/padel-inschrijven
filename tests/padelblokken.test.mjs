@@ -241,8 +241,8 @@ test("random-vaste deelnemers komen nooit op de reserve", () => {
   assert.deepEqual(Object.values(t.main), ["A", "R1", "R2"]);
   assert.equal(t.reserve[0], "Admin1");
   // uitschrijven schuift reserve niet door naar een gereserveerde plek
-  const u = { main: { 0: "A", 1: "B", 2: "" }, reserve: { 0: "X", 1: "" }, uitgesteld: { main: { namen: ["R1"], teller: 0, volgendeNa: 2, deadline: 1 } } };
+  const u = { main: { 0: "A", 1: "B", 2: "C" }, reserve: { 0: "X", 1: "" }, uitgesteld: { main: { namen: ["R1"], teller: 0, volgendeNa: 2, deadline: 1 } } };
   verwijderUitLijst(u, { mainKey: "main", reserveKey: "reserve", listType: "main", idx: 0, mainSize: 3, reserveSize: 2 });
   assert.equal(u.reserve[0], "X");
-  assert.deepEqual(Object.values(u.main).filter(Boolean), ["B"]);
+  assert.deepEqual(Object.values(u.main).filter(Boolean), ["B", "C"]);  // 1 vrije plek, die is voor R1
 });
