@@ -2224,10 +2224,10 @@ function plaatsUitgesteld(session, mainKey, reserveKey, mainSize, reserveSize, a
   if (!u) return session;
   const namen = _naarLijst(u.namen);
   const n = alle ? namen.length : 1;
-  // Alleen op een hoofdplek: een random-vaste deelnemer mag nooit op de reserve terechtkomen.
-  // Is er (nog) geen vrije hoofdplek, dan blijft de naam uitgesteld staan.
+  // Eerst op een hoofdplek. Is de hoofdlijst vol, dan komt de naam als gewone reserve achteraan de reservelijst
+  // (na de bestaande reserves). Is er ook geen reserveplek, dan blijft de naam uitgesteld staan.
   for (let i = 0; i < n && namen.length; i++) {
-    if (!plaatsInLijst(session, mainKey, reserveKey, namen[0], mainSize, 0)) break;
+    if (!plaatsInLijst(session, mainKey, reserveKey, namen[0], mainSize, reserveSize)) break;
     namen.shift();
   }
   if (namen.length) { u.namen = namen; u.teller = 0; u.volgendeNa = _tweeOfDrie(rnd); }

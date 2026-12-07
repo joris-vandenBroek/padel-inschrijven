@@ -227,13 +227,21 @@ test("plaatsUitgesteld(alle) zet alles neer en ruimt op; handmatig inschrijven h
   assert.equal(t.main[0], "R1");
 });
 
-test("random-vaste deelnemers komen nooit op de reserve", () => {
+test("random-vaste deelnemers wachten op een gereserveerde hoofdplek en gaan alleen als gewone reserve achteraan als de hoofdlijst vol is", () => {
   const { plaatsUitgesteld, plaatsMetUitgesteld, verwijderUitLijst } = laadHelpers();
-  // main vol (door admin), reserve beschikbaar: uitgestelde blijft uitgesteld, niet naar reserve
-  const s = { main: { 0: "A", 1: "B" }, reserve: { 0: "", 1: "" }, uitgesteld: { main: { namen: ["R1"], teller: 0, volgendeNa: 2, deadline: 1 } } };
-  plaatsUitgesteld(s, "main", "reserve", 2, 2, true);
-  assert.deepEqual(Object.values(s.reserve).filter(Boolean), []);
-  assert.deepEqual(s.uitgesteld.main.namen, ["R1"]);
+  // main vol (door admin), reserve beschikbaar: uitgestelde gaat als gewone reserve achteraan, na de bestaande reserves
+  const s = { main: { 0: "A", 1: "B" }, reserve: { 0: "X", 1: "" }, uitgesteld: { main: { namen: ["R1", "R2"], teller: 0, volgendeNa: 2, deadline: 1 } } };
+  plaatsUitgesteld(s, "main", "reserve", 2, 3, true);
+  assert.deepEqual(Object.values(s.reserve).filter(Boolean), ["X", "R1", "R2"]);
+  assert.equal(s.uitgesteld, undefined);
+  // zonder reserveplekken (tennis) blijft de naam uitgesteld staan
+  const z = { main: { 0: "A", 1: "B" }, reserve: {}, uitgesteld: { main: { namen: ["R1"], teller: 0, volgendeNa: 2, deadline: 1 } } };
+  plaatsUitgesteld(z, "main", "reserve", 2, 0, true);
+  assert.deepEqual(z.uitgesteld.main.namen, ["R1"]);
+  // onbekende mainSize (bijv. split-vangnet): niets naar de reserve zetten
+  const sp = { main: { 0: "A" }, reserve: {}, uitgesteld: { main: { namen: ["R1"], teller: 0, volgendeNa: 2, deadline: 1 } } };
+  plaatsUitgesteld(sp, "main", "reserve", undefined, undefined, true);
+  assert.deepEqual(sp.uitgesteld.main.namen, ["R1"]);
   // admin voegt toe met gereserveerde plek: admin gaat naar reserve, plek blijft vrij voor R1
   const t = { main: { 0: "A", 1: "", 2: "" }, reserve: {}, uitgesteld: { main: { namen: ["R1", "R2"], teller: 0, volgendeNa: 3, deadline: 1 } } };
   plaatsMetUitgesteld(t, "main", "reserve", "Admin1", 3, 1000000);
