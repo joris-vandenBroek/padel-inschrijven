@@ -197,12 +197,24 @@ inschrijflijst zelf is er geen verschil te zien tussen vaste, random-vaste en ze
 
 ### Automatisering
 
-De lijsten worden automatisch aangemaakt en aangekondigd door de **privé-repo `joris-vandenBroek/padel-automatisering`** (lokaal `C:ProjectenETV-Volleypadel-automatisering`), via GitHub Actions: vrijdaglijst op dinsdag 14:00, Losse Pols op dinsdag 21:30 (Europe/Amsterdam) voor de dinsdag een week later; daarna een bericht met pin (7 dagen) in de WhatsApp-groep via een apart bot-account ("Padel bot", eSIM). Ontwerp en plan: `docs/superpowers/specs/2026-12-07-automatische-lijsten-en-whatsapp-design.md` en `docs/superpowers/plans/2026-12-07-automatische-lijsten-en-whatsapp.md`.
+De lijsten worden automatisch aangemaakt en aangekondigd door de **privé-repo `joris-vandenBroek/padel-automatisering`** (lokaal `C:\Projecten\ETV-Volley\padel-automatisering`), via GitHub Actions. Ontwerp en plan staan hier: `docs/superpowers/specs/2026-12-07-automatische-lijsten-en-whatsapp-design.md` en `docs/superpowers/plans/2026-12-07-automatische-lijsten-en-whatsapp.md`.
 
-- **Sessieformaat:** wijzig je in deze app `initialiseerSessie`, `normaliseerEventType`, `splitsVasteDeelnemers`, `maakUitgesteld` (het veld `uitgesteld` in de sessie, `_random` en `_randomLaatste`), het sessieformaat of de vaste-deelnemers-paden (`instellingen/vasteDeelnemersPerType/…`), pas dan ook `lib/sessie.mjs` in de automatiseringsrepo aan, anders maakt de bot lijsten in het oude formaat.
-- **Schrijft alleen nieuw:** de bot overschrijft of verwijdert nooit een bestaande sessie en zet de actieve datum nooit terug.
-- **Status:** go/no-go A (spike) is gehaald op 2026-12-07; Losse Pols draait vanaf 2026-12-08 in de echte groep, vrijdag eerst na een geslaagde dinsdagtest.
-- **Open aandachtspunt:** de Firebase-databaseregels zijn open (lezen en schrijven); admin-wachtwoorden staan mogelijk leesbaar. Apart oppakken.
+**Wat er elke week gebeurt** (workflow `lijsten.yml`, cron elk halfuur op dinsdag in een ruim UTC-bereik; het script controleert zelf het Amsterdamse venster en is herhaalbaar):
+- **Vrijdag (`vrijdagmorgen_2_blokken`)**: dinsdag vanaf 14:00 wordt de lijst voor de vrijdag van dezelfde week aangemaakt en actief gemaakt, daarna een bericht in de groep "Vrijdagochtend padel hussel". Live vanaf 2026-12-08.
+- **Losse Pols (`dinsdag_losse_pols`)**: dinsdag vanaf 21:30 wordt de lijst voor de dinsdag een week later aangemaakt, daarna een bericht in "ETV De losse pols". Live vanaf 2026-12-08.
+- Het bericht (NL + EN, met de link) wordt geplaatst door een apart WhatsApp-account ("Padel bot", eSIM, via de bibliotheek Baileys) en 7 dagen gepind. De bot moet beheerder zijn van de groep, anders staat het bericht er wel maar is het niet gepind.
+- Links: vrijdag `https://tinyurl.com/padel-inschrijven`, Losse Pols `https://tinyurl.com/DeLossePols`.
+- **Maak de lijst dus niet zelf aan** voordat de bot dat doet: bestaat de datum al, dan meldt de bot "bestond" en plaatst hij geen bericht. Een bestaande sessie wordt nooit overschreven of verwijderd en de actieve datum wordt nooit teruggezet.
+
+**Random-vaste deelnemers** (staan in de app, de bot zet ze alleen klaar): vaste namen staan direct op de lijst. Namen met een "random" plek (`<pad>_random`) staan niet op de lijst maar in `session.uitgesteld[mainKey]` en komen er na 2 of 3 handmatige inschrijvingen op, uiterlijk 2 uur na het aanmaken (`plaatsMetUitgesteld`, vangnet `controleerUitgesteld`). Hun plek blijft ondertussen gereserveerd en schuift niet door naar de eerste reserve. Is de hoofdlijst vol, dan komt een uitgestelde naam als gewone reserve achteraan de reservelijst; is er geen reserveplek, dan blijft hij uitgesteld. De random-volgorde wijkt altijd af van de vorige lijst (`<pad>_randomLaatste`).
+
+**Hoe het is ingericht** (in de automatiseringsrepo): `config.json` (regels, link, groepsnaam), `lib/` (tijd, sessie, firebase, maak-lijst, bericht, status, whatsapp, sessie-crypto), `scripts/` (`lijsten`, `aankondigen`, `groepen`, `stuur`, `testbericht`), `status/aangekondigd.json` (welke lijst al is aangekondigd) en `status/sessie.enc` (de WhatsApp-sessie, versleuteld met AES-256-GCM; sleutel in het GitHub-secret `WA_SESSIE_SLEUTEL`). Groeps-ID's staan in GitHub-variabelen `TESTGROEP_ID`, `LOSSEPOLS_ID` en `VRIJDAG_ID`, niet in git. Handmatige workflows: `lijsten` (standaard droogloop; `--forceer` werkt alleen samen met een enkel event type), `groepen` (toont de groepen van het bot-account), `stuur` (tekst naar een groep), `testbericht` (naar de testgroep). Tests: `node --test`.
+
+**Regels voor wijzigingen**
+- **Sessieformaat:** wijzig je in deze app `initialiseerSessie`, `normaliseerEventType`, `splitsVasteDeelnemers`, `maakUitgesteld` (het veld `uitgesteld`, `_random`, `_randomLaatste`), het sessieformaat of de vaste-deelnemers-paden (`instellingen/vasteDeelnemersPerType/…`), pas dan ook `lib/sessie.mjs` in de automatiseringsrepo aan, anders maakt de bot lijsten in het oude formaat. Dat is al eens misgegaan: de bot liep achter op de uitgestelde random-vaste logica.
+- **Draai nooit twee dingen tegelijk met de WhatsApp-sessie** (lokaal koppelen of scripts met de sessie draaien terwijl Actions loopt): de sessie loopt dan uit de pas en moet opnieuw gekoppeld worden. Gebruik de workflows `groepen` en `stuur`, niet lokale verbindingen.
+- **Open aandachtspunt:** de Firebase-databaseregels zijn open (lezen en schrijven) en admin-wachtwoorden zijn mogelijk leesbaar. Apart oppakken.
+- **Risico:** WhatsApp kan een bot-account blokkeren; dan moet opnieuw worden gekoppeld (QR) en blijft het aanmaken van lijsten wel werken.
 
 ### Role-based access control
 
