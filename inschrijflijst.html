@@ -2148,26 +2148,48 @@ function plaatsInLijst(session, mainKey, reserveKey, naam, mainSize, reserveSize
 }
 // Volgorde van vaste deelnemers voor een nieuwe lijst: eerst de namen met een vaste plek
 // (in tabelvolgorde), daarna de random-namen in willekeurige volgorde, zonder lege plekken.
-function volgordeVasteDeelnemers(namen, randomNamen, rng) {
+// `vorige` = random-volgorde van de vorige lijst; de nieuwe volgorde wijkt daar altijd van af.
+function volgordeVasteDeelnemers(namen, randomNamen, rng, vorige) {
   const rnd = rng || Math.random;
   const set = new Set(randomNamen || []);
   const vast = namen.filter(n => !set.has(n));
-  const willekeurig = namen.filter(n => set.has(n));
-  for (let i = willekeurig.length - 1; i > 0; i--) {
-    const j = Math.floor(rnd() * (i + 1));
-    [willekeurig[i], willekeurig[j]] = [willekeurig[j], willekeurig[i]];
+  const basis = namen.filter(n => set.has(n));
+  const gelijk = (a, b) => a.length === b.length && a.every((n, i) => n === b[i]);
+  const schud = () => {
+    const w = basis.slice();
+    for (let i = w.length - 1; i > 0; i--) {
+      const j = Math.floor(rnd() * (i + 1));
+      [w[i], w[j]] = [w[j], w[i]];
+    }
+    return w;
+  };
+  let willekeurig = schud();
+  const eerder = vorige || [];
+  for (let poging = 0; poging < 20 && willekeurig.length > 1 && gelijk(willekeurig, eerder); poging++) {
+    willekeurig = schud();
+  }
+  // Vangnet (bijv. bij een vaste rng): schuif één plek door als het nog gelijk is.
+  if (willekeurig.length > 1 && gelijk(willekeurig, eerder)) {
+    willekeurig = willekeurig.slice(1).concat(willekeurig[0]);
   }
   return vast.concat(willekeurig);
 }
 // ═══ EINDE PADELBLOKKEN-HELPERS ═══
 async function laadVasteVolgorde(pad) {
-  const [s, r] = await Promise.all([
-    db.ref(`instellingen/vasteDeelnemersPerType/${pad}`).once("value"),
-    db.ref(`instellingen/vasteDeelnemersPerType/${pad}_random`).once("value"),
+  const basis = `instellingen/vasteDeelnemersPerType/${pad}`;
+  const [s, r, l] = await Promise.all([
+    db.ref(basis).once("value"),
+    db.ref(`${basis}_random`).once("value"),
+    db.ref(`${basis}_randomLaatste`).once("value"),
   ]);
   const namen = Array.isArray(s.val()) ? s.val() : [];
   const rand = Array.isArray(r.val()) ? r.val() : [];
-  return volgordeVasteDeelnemers(namen, rand);
+  const vorige = Array.isArray(l.val()) ? l.val() : [];
+  const uit = volgordeVasteDeelnemers(namen, rand, null, vorige);
+  // Onthoud de gekozen random-volgorde, zodat de volgende lijst anders wordt.
+  const gekozen = uit.filter(n => rand.includes(n));
+  await db.ref(`${basis}_randomLaatste`).set(gekozen);
+  return uit;
 }
 function lijstGrootte(sport) { return lijstGrootteVoor(eventConfig, sport); }
 

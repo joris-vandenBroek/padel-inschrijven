@@ -173,3 +173,17 @@ test("volgordeVasteDeelnemers: zonder random-namen blijft de volgorde gelijk", (
   assert.deepEqual(volgordeVasteDeelnemers(["A", "B", "C"], []), ["A", "B", "C"]);
   assert.deepEqual(volgordeVasteDeelnemers(["A", "B"], undefined), ["A", "B"]);
 });
+
+test("volgordeVasteDeelnemers: random-volgorde wijkt af van de vorige lijst", () => {
+  const { volgordeVasteDeelnemers } = laadHelpers();
+  const namen = ["A", "B", "C", "D"];
+  for (let i = 0; i < 200; i++) {
+    const vorige = ["B", "C", "D"];
+    const uit = volgordeVasteDeelnemers(namen, ["B", "C", "D"], null, vorige);
+    assert.equal(uit[0], "A");
+    assert.notDeepEqual(uit.slice(1), vorige);
+  }
+  // vaste rng die steeds dezelfde volgorde geeft: vangnet moet toch afwijken
+  const uit = volgordeVasteDeelnemers(["B", "C"], ["B", "C"], () => 0.999, ["B", "C"]);
+  assert.notDeepEqual(uit, ["B", "C"]);
+});
