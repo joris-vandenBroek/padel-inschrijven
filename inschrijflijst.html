@@ -2088,6 +2088,7 @@ function padelblokkenSpecs(ec) {
 // Maten van een lijst: padelblokken kent per blok eigen maten, alle andere lijsten (ook oud-formaat
 // padel/tennis van een padelblokken-event) gebruiken mainSize/reserveSize van het event.
 function lijstGrootteVoor(ec, sport) {
+  if (ec.sport === "split" && (sport === "a" || sport === "b")) return splitBlokMaat(ec, sport);
   if (sport === "pa" || sport === "pb") {
     const spec = padelblokkenSpecs(ec).find(x => x.key === sport);
     return { mainSize: spec.mainSize, reserveSize: spec.reserveSize };
@@ -2255,6 +2256,21 @@ function plaatsMetUitgesteld(session, mainKey, reserveKey, naam, mainSize, reser
   if (resterend <= 0) return plaatsUitgesteld(session, mainKey, reserveKey, mainSize, reserveSize, true, rnd);
   if (u.teller >= u.volgendeNa) return plaatsUitgesteld(session, mainKey, reserveKey, mainSize, reserveSize, false, rnd);
   return session;
+}
+// ── Lijsten met twee blokken (split): per blok eigen grootte, reserve onbeperkt. ──
+// Inschrijven en uitschrijven lopen via dezelfde functies als de andere lijsten, zodat uitgestelde
+// random-vaste deelnemers (session.uitgesteld) ook hier hun plek krijgen en vrij gehouden worden.
+function splitBlokMaat(ec, blokKey) {
+  const blok = blokKey === "a" ? ec.blokA : ec.blokB;
+  return { mainSize: blok.mainSize, reserveSize: 1000000 };
+}
+function plaatsInSplitBlok(session, ec, blokKey, naam, rnd) {
+  const maat = splitBlokMaat(ec, blokKey);
+  return plaatsMetUitgesteld(session, `main_${blokKey}`, `reserve_${blokKey}`, naam, maat.mainSize, maat.reserveSize, rnd);
+}
+function verwijderUitSplitBlok(session, ec, blokKey, listType, idx) {
+  // reserveSize 0: verwijderUitLijst rekent dan met het werkelijke aantal reserves (geen cap).
+  return verwijderUitLijst(session, { mainKey: `main_${blokKey}`, reserveKey: `reserve_${blokKey}`, listType, idx, mainSize: splitBlokMaat(ec, blokKey).mainSize, reserveSize: 0 });
 }
 // ═══ EINDE PADELBLOKKEN-HELPERS ═══
 async function laadVasteVolgorde(pad) {
@@ -2832,7 +2848,7 @@ function joinSplitFirstFree(blokKey) {
   const alInAnderBlok = anderBlok.some(n => (n || "").trim().toLowerCase() === identity.trim().toLowerCase());
 
   const mainSize = eventConfig[blokKey === "a" ? "blokA" : "blokB"].mainSize;
-  const isReserve = !slotArray(currentSession[mainKey], mainSize).some(n => !n || !n.trim());
+  const isReserve = vrijVoorHandmatig(currentSession, mainKey, mainSize, identity) <= 0;
   document.getElementById("confirmTitle").textContent = t("inschrijvenVraag");
   if (alInAnderBlok) {
     const ditBlokConfig   = eventConfig[blokKey === "a" ? "blokA" : "blokB"];
@@ -2859,15 +2875,8 @@ function doJoinSplitTransaction(blokKey) {
   const mainSize = eventConfig[blokKey === "a" ? "blokA" : "blokB"].mainSize;
   db.ref(`sessies/${currentDate}`).transaction(session => {
     if (!session) return;
-    for (let i = 0; i < mainSize; i++) {
-      if (!session[mainKey][i] || !session[mainKey][i].trim()) {
-        session[mainKey][i] = identity; return session;
-      }
-    }
-    const reserveLen = Object.keys(session[reserveKey] || {}).length;
-    if (!session[reserveKey]) session[reserveKey] = {};
-    session[reserveKey][reserveLen] = identity;
-    return session;
+    // undefined (niet null) laat Firebase de transactie afbreken
+    return plaatsInSplitBlok(session, eventConfig, blokKey, identity) || undefined;
   }, (error, committed, snapshot) => {
     if (error)      { showToast(t("foutInschrijven")); return; }
     if (!committed) { showToast(t("geenPlek")); return; }
@@ -3101,24 +3110,7 @@ function doRemoveSplitTransaction(naam, listType, fromIdx, blokKey) {
   const mainSize = eventConfig[blokKey === "a" ? "blokA" : "blokB"].mainSize;
   db.ref(`sessies/${currentDate}`).transaction(session => {
     if (!session) return;
-    if (listType === "main") {
-      session[mainKey] = shiftUp(session[mainKey], fromIdx, mainSize);
-      const eersteRKey = Object.keys(session[reserveKey] || {})
-        .sort((a, b) => +a - +b)
-        .find(k => session[reserveKey][k] && session[reserveKey][k].trim());
-      if (eersteRKey !== undefined) {
-        const leegMKey = Object.keys(session[mainKey])
-          .sort((a, b) => +a - +b)
-          .find(k => !session[mainKey][k] || !session[mainKey][k].trim());
-        if (leegMKey !== undefined) {
-          session[mainKey][leegMKey] = session[reserveKey][eersteRKey];
-          session[reserveKey] = shiftUpDynamic(session[reserveKey], +eersteRKey);
-        }
-      }
-    } else {
-      session[reserveKey] = shiftUpDynamic(session[reserveKey], fromIdx);
-    }
-    return session;
+    return verwijderUitSplitBlok(session, eventConfig, blokKey, listType, fromIdx);
   }, (error, committed, snapshot) => {
     if (committed) {
       const door = isAdmin ? adminNaam : naam;
@@ -3172,16 +3164,7 @@ function confirmAdminAdd() {
     }
     db.ref(`sessies/${currentDate}`).transaction(session => {
       if (!session) return;
-      if (session.uitgesteld && session.uitgesteld[mainKey]) {
-        return plaatsMetUitgesteld(session, mainKey, reserveKey, naam, mainSize, 1000000) || undefined;
-      }
-      for (let i = 0; i < mainSize; i++) {
-        if (!session[mainKey][i] || !session[mainKey][i].trim()) { session[mainKey][i] = naam; return session; }
-      }
-      const reserveLen = Object.keys(session[reserveKey] || {}).length;
-      if (!session[reserveKey]) session[reserveKey] = {};
-      session[reserveKey][reserveLen] = naam;
-      return session;
+      return plaatsInSplitBlok(session, eventConfig, blokKey, naam) || undefined;
     }, (error, committed, snapshot) => {
       if (!committed) { showToast(t("geenVrijePlekken")); return; }
       closeModal("adminAddModal");

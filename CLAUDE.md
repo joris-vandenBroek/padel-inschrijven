@@ -191,6 +191,7 @@ inschrijflijst zelf is er geen verschil te zien tussen vaste, random-vaste en ze
   het gebeurt zodra een bezoeker de pagina open heeft. De transactie is idempotent.
 - **Reserve:** is de hoofdlijst vol, dan komt een uitgestelde naam als gewone reserve achteraan de reservelijst
   (`plaatsUitgesteld`); is er ook geen reserveplek, dan blijft hij uitgesteld. Zo is het bewust gekozen.
+- **Lijsten met twee blokken (split):** inschrijven (`doJoinSplitTransaction`), uitschrijven (`doRemoveSplitTransaction`) en beheerder-toevoegen lopen via `plaatsInSplitBlok()` en `verwijderUitSplitBlok()` (in het helperblok, met `splitBlokMaat()` voor de blokgroottes en onbeperkte reserve), dus via dezelfde `plaatsMetUitgesteld`/`verwijderUitLijst` als de andere lijsten. Vóór 2026-12-08 had split een eigen routine die `uitgesteld` negeerde: bij de eerste echte vrijdaglijst zijn daardoor geen random-vaste ingevoegd en waren hun plekken niet vrijgehouden. Voeg bij een nieuwe lijstsoort of inschrijfroute altijd een test toe die `uitgesteld` respecteert.
 - **Waar het wel/niet voor geldt:** vrijdag blok A heeft random-namen; dinsdag Losse Pols is bewust alleen vast.
 - **Tests:** `node --test tests/padelblokken.test.mjs` dekt de pure helpers (`splitsVasteDeelnemers`, `maakUitgesteld`,
   `vrijVoorHandmatig`, `plaatsUitgesteld`, `plaatsMetUitgesteld`).

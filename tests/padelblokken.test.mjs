@@ -254,3 +254,62 @@ test("random-vaste deelnemers wachten op een gereserveerde hoofdplek en gaan all
   assert.equal(u.reserve[0], "X");
   assert.deepEqual(Object.values(u.main).filter(Boolean), ["B", "C"]);  // 1 vrije plek, die is voor R1
 });
+
+// ── Lijsten met twee blokken (split): zelfde random-vaste logica als de andere lijsten ──
+const splitEc = { sport: "split", blokA: { mainSize: 20 }, blokB: { mainSize: 12 } };
+const legeSlots = n => Object.fromEntries(Array.from({ length: n }, (_, i) => [i, ""]));
+
+test("lijstGrootteVoor kent de maten van blok A en B bij een split-lijst (reserve onbeperkt)", () => {
+  const { lijstGrootteVoor } = laadHelpers();
+  assert.equal(lijstGrootteVoor(splitEc, "a").mainSize, 20);
+  assert.equal(lijstGrootteVoor(splitEc, "b").mainSize, 12);
+  assert.ok(lijstGrootteVoor(splitEc, "a").reserveSize >= 1000);
+});
+
+test("split blok A: random-vaste komen tussen de gewone inschrijvingen, plekken blijven vrij, daarna pas reserve", () => {
+  const { plaatsInSplitBlok } = laadHelpers();
+  const rnd = () => 0; // volgendeNa = 2
+  const s = { main_a: { ...legeSlots(20), 0: "V1", 1: "V2", 2: "V3", 3: "V4", 4: "V5", 5: "V6" }, reserve_a: {}, main_b: legeSlots(12),
+    uitgesteld: { main_a: { namen: ["R1", "R2", "R3"], teller: 0, volgendeNa: 2, deadline: 1e15 } } };
+  for (let i = 1; i <= 13; i++) assert.ok(plaatsInSplitBlok(s, splitEc, "a", "M" + i, rnd), "M" + i + " moet een plek krijgen");
+  const main = Object.values(s.main_a);
+  assert.equal(main.filter(n => n && n.trim()).length, 20);
+  assert.deepEqual([main[8], main[11], main[14]], ["R1", "R2", "R3"]);
+  assert.deepEqual(Object.values(s.reserve_a), ["M12", "M13"]);
+  assert.equal(s.uitgesteld, undefined);
+});
+
+test("split blok B werkt ook, met eigen uitgesteld-lijst", () => {
+  const { plaatsInSplitBlok } = laadHelpers();
+  const rnd = () => 0;
+  const s = { main_a: legeSlots(20), main_b: { ...legeSlots(12), 0: "V1" }, reserve_b: {},
+    uitgesteld: { main_b: { namen: ["R1"], teller: 0, volgendeNa: 2, deadline: 1e15 } } };
+  for (let i = 1; i <= 10; i++) assert.ok(plaatsInSplitBlok(s, splitEc, "b", "M" + i, rnd));
+  assert.equal(Object.values(s.main_b).filter(n => n && n.trim()).length, 12); // 1 vast + R1 + 10 gewone
+  assert.ok(Object.values(s.main_b).includes("R1"));
+  assert.equal(s.uitgesteld, undefined);
+  assert.ok(plaatsInSplitBlok(s, splitEc, "b", "M11", rnd));
+  assert.deepEqual(Object.values(s.reserve_b), ["M11"]);
+});
+
+test("split: zonder uitgestelde namen blijft inschrijven zoals voorheen (hoofdlijst, dan reserve achteraan)", () => {
+  const { plaatsInSplitBlok } = laadHelpers();
+  const s = { main_a: { 0: "A", 1: "B" }, reserve_a: {}, main_b: legeSlots(12) };
+  const ec = { sport: "split", blokA: { mainSize: 2 }, blokB: { mainSize: 12 } };
+  assert.ok(plaatsInSplitBlok(s, ec, "a", "C"));
+  assert.ok(plaatsInSplitBlok(s, ec, "a", "D"));
+  assert.deepEqual(Object.values(s.reserve_a), ["C", "D"]);
+});
+
+test("split: uitschrijven schuift de reserve niet door naar een plek die voor een random-vaste is gereserveerd", () => {
+  const { verwijderUitSplitBlok } = laadHelpers();
+  const s = { main_a: { 0: "A", 1: "B", 2: "C" }, reserve_a: { 0: "X" }, uitgesteld: { main_a: { namen: ["R1"], teller: 0, volgendeNa: 2, deadline: 1e15 } } };
+  const ec = { sport: "split", blokA: { mainSize: 3 }, blokB: { mainSize: 1 } };
+  verwijderUitSplitBlok(s, ec, "a", "main", 0);
+  assert.deepEqual(Object.values(s.main_a).filter(Boolean), ["B", "C"]);
+  assert.deepEqual(Object.values(s.reserve_a), ["X"]);
+  // zonder uitgestelde namen schuift de reserve wel door
+  const t = { main_a: { 0: "A", 1: "B", 2: "C" }, reserve_a: { 0: "X" } };
+  verwijderUitSplitBlok(t, ec, "a", "main", 0);
+  assert.deepEqual(Object.values(t.main_a).filter(Boolean), ["B", "C", "X"]);
+});
