@@ -200,7 +200,7 @@ inschrijflijst zelf is er geen verschil te zien tussen vaste, random-vaste en ze
 
 De lijsten worden automatisch aangemaakt en aangekondigd door de **privé-repo `joris-vandenBroek/padel-automatisering`** (lokaal `C:\Projecten\ETV-Volley\padel-automatisering`), via GitHub Actions. Ontwerp en plan staan hier: `docs/superpowers/specs/2026-12-07-automatische-lijsten-en-whatsapp-design.md` en `docs/superpowers/plans/2026-12-07-automatische-lijsten-en-whatsapp.md`.
 
-**Wat er elke week gebeurt** (workflow `lijsten.yml`, cron elk halfuur op dinsdag in een ruim UTC-bereik; het script controleert zelf het Amsterdamse venster en is herhaalbaar):
+**Wat er elke week gebeurt** (workflow `lijsten.yml`, gestart door **cron-job.org** op dinsdag: vrijdag 14:00/14:15/14:30, Losse Pols 21:30/21:45, Amsterdamse tijd; de GitHub-schedule staat er alleen als reserve naast omdat die op 2026-12-08 niet is gestart; het script controleert zelf het Amsterdamse venster en is herhaalbaar, dus dubbele starts zijn onschadelijk; details en het opzetten van de jobs staan in `CLAUDE.md` van de automatiseringsrepo):
 - **Vrijdag (`vrijdagmorgen_2_blokken`)**: dinsdag vanaf 14:00 wordt de lijst voor de vrijdag van dezelfde week aangemaakt en actief gemaakt, daarna een bericht in de groep "Vrijdagochtend padel hussel". Live vanaf 2026-12-08.
 - **Losse Pols (`dinsdag_losse_pols`)**: dinsdag vanaf 21:30 wordt de lijst voor de dinsdag een week later aangemaakt, daarna een bericht in "ETV De losse pols". Live vanaf 2026-12-08.
 - Het bericht (NL + EN, met de link) wordt geplaatst door een apart WhatsApp-account ("Padel bot", eSIM, via de bibliotheek Baileys) en 7 dagen gepind. De bot moet beheerder zijn van de groep, anders staat het bericht er wel maar is het niet gepind.
