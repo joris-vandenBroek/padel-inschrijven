@@ -919,13 +919,13 @@
       <select id="etDag"
         style="width:100%;padding:10px 14px;border:2px solid var(--border);border-radius:10px;font-family:'DM Sans',sans-serif;font-size:15px;background:var(--bg);color:var(--ink);outline:none;margin-bottom:8px;">
       </select>
-      <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;">
-        <div>
+      <div id="etTijdenGrid" style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;">
+        <div id="etStartWrap">
           <div style="font-size:11px;color:var(--ink-light);margin-bottom:4px;">Start</div>
           <input id="etStartTijd" type="text" inputmode="numeric" maxlength="5" autocomplete="off" placeholder="19:30"
             style="width:100%;box-sizing:border-box;padding:10px 10px;border:2px solid var(--border);border-radius:10px;font-family:'DM Sans',sans-serif;font-size:15px;background:var(--bg);color:var(--ink);outline:none;" />
         </div>
-        <div>
+        <div id="etEindWrap">
           <div style="font-size:11px;color:var(--ink-light);margin-bottom:4px;">Eind</div>
           <input id="etEindTijd" type="text" inputmode="numeric" maxlength="5" autocomplete="off" placeholder="21:30"
             style="width:100%;box-sizing:border-box;padding:10px 10px;border:2px solid var(--border);border-radius:10px;font-family:'DM Sans',sans-serif;font-size:15px;background:var(--bg);color:var(--ink);outline:none;" />
@@ -1006,10 +1006,6 @@
       <div id="etSplitVelden" style="display:none;flex-direction:column;gap:10px;margin-top:12px;">
         <div>
           <div style="font-size:11px;font-weight:600;color:var(--ink-light);margin-bottom:6px;">Blok A</div>
-          <input id="etBlokANaamNl" type="text" maxlength="60" autocomplete="off" placeholder="Label NL, bv. Blok 1"
-            style="width:100%;box-sizing:border-box;padding:10px 14px;border:2px solid var(--border);border-radius:10px;font-family:'DM Sans',sans-serif;font-size:14px;background:var(--bg);color:var(--ink);outline:none;margin-bottom:6px;" />
-          <input id="etBlokANaamEn" type="text" maxlength="60" autocomplete="off" placeholder="Label EN, e.g. Block 1"
-            style="width:100%;box-sizing:border-box;padding:10px 14px;border:2px solid var(--border);border-radius:10px;font-family:'DM Sans',sans-serif;font-size:14px;background:var(--bg);color:var(--ink);outline:none;margin-bottom:6px;" />
           <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:6px;">
             <input id="etBlokAStartTijd" type="text" inputmode="numeric" maxlength="5" autocomplete="off" placeholder="Start, bv. 09:00"
               style="width:100%;box-sizing:border-box;padding:10px 10px;border:2px solid var(--border);border-radius:10px;font-family:'DM Sans',sans-serif;font-size:14px;background:var(--bg);color:var(--ink);outline:none;" />
@@ -1021,10 +1017,6 @@
         </div>
         <div>
           <div style="font-size:11px;font-weight:600;color:var(--ink-light);margin-bottom:6px;">Blok B</div>
-          <input id="etBlokBNaamNl" type="text" maxlength="60" autocomplete="off" placeholder="Label NL, bv. Blok 2"
-            style="width:100%;box-sizing:border-box;padding:10px 14px;border:2px solid var(--border);border-radius:10px;font-family:'DM Sans',sans-serif;font-size:14px;background:var(--bg);color:var(--ink);outline:none;margin-bottom:6px;" />
-          <input id="etBlokBNaamEn" type="text" maxlength="60" autocomplete="off" placeholder="Label EN, e.g. Block 2"
-            style="width:100%;box-sizing:border-box;padding:10px 14px;border:2px solid var(--border);border-radius:10px;font-family:'DM Sans',sans-serif;font-size:14px;background:var(--bg);color:var(--ink);outline:none;margin-bottom:6px;" />
           <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:6px;">
             <input id="etBlokBStartTijd" type="text" inputmode="numeric" maxlength="5" autocomplete="off" placeholder="Start, bv. 11:30"
               style="width:100%;box-sizing:border-box;padding:10px 10px;border:2px solid var(--border);border-radius:10px;font-family:'DM Sans',sans-serif;font-size:14px;background:var(--bg);color:var(--ink);outline:none;" />
@@ -2588,7 +2580,7 @@ function renderSplit() {
 
   const verlopen = isLijstVerlopen();
   const container = document.getElementById("listContainer");
-  const blokTijdStr = (blok) => blok.startTijd && blok.eindTijd ? ` · ${blok.startTijd}–${blok.eindTijd}` : "";
+  const blokTijdStr = (blok) => blok.startTijd && blok.eindTijd && !(blok.label?.nl || "").includes(blok.startTijd) ? ` · ${blok.startTijd}–${blok.eindTijd}` : "";
   const joinBtnHtml = (blokKey, id, label, blok) => {
     const tekst = label + blokTijdStr(blok);
     return verlopen
@@ -3527,6 +3519,10 @@ function toggleEtSportVelden() {
   const split = sport === "split";
   document.getElementById("etCapaciteitGrid").style.display = split ? "none" : "grid";
   document.getElementById("etSplitVelden").style.display = split ? "flex" : "none";
+  // Bij split komen start en eind van de lijst uit blok A en blok B
+  document.getElementById("etStartWrap").style.display = split ? "none" : "";
+  document.getElementById("etEindWrap").style.display  = split ? "none" : "";
+  document.getElementById("etTijdenGrid").style.gridTemplateColumns = split ? "1fr" : "1fr 1fr 1fr";
   document.getElementById("etPadelblokkenVelden").style.display = sport === "padelblokken" ? "flex" : "none";
 }
 
@@ -3543,13 +3539,9 @@ function openEventTypeForm(id) {
   document.getElementById("etVerloop").value   = toTimeInput(et ? et.verloopUur : 9);
   document.getElementById("etMainSize").value  = et ? (et.mainSize ?? 20) : 20;
   document.getElementById("etReserveSize").value = et ? (et.reserveSize ?? 4) : 4;
-  document.getElementById("etBlokANaamNl").value    = et?.blokA?.label?.nl || "";
-  document.getElementById("etBlokANaamEn").value    = et?.blokA?.label?.en || "";
   document.getElementById("etBlokAStartTijd").value = toTimeInput(et?.blokA?.startTijd || "");
   document.getElementById("etBlokAEindTijd").value  = toTimeInput(et?.blokA?.eindTijd  || "");
   document.getElementById("etBlokAMainSize").value  = et?.blokA?.mainSize || 20;
-  document.getElementById("etBlokBNaamNl").value    = et?.blokB?.label?.nl || "";
-  document.getElementById("etBlokBNaamEn").value    = et?.blokB?.label?.en || "";
   document.getElementById("etBlokBStartTijd").value = toTimeInput(et?.blokB?.startTijd || "");
   document.getElementById("etBlokBEindTijd").value  = toTimeInput(et?.blokB?.eindTijd  || "");
   document.getElementById("etBlokBMainSize").value  = et?.blokB?.mainSize || 12;
@@ -3617,20 +3609,21 @@ function slaEventTypeOp() {
   if (eyebrowNl || eyebrowEn) et.eyebrow = { nl: eyebrowNl, en: eyebrowEn || eyebrowNl };
   if (shareUrl) et.shareUrl = shareUrl;
   if (sport === "split") {
-    const blokANl = document.getElementById("etBlokANaamNl").value.trim();
-    const blokAEn = document.getElementById("etBlokANaamEn").value.trim();
-    const blokBNl = document.getElementById("etBlokBNaamNl").value.trim();
-    const blokBEn = document.getElementById("etBlokBNaamEn").value.trim();
     const blokAStart = fromTimeInput(document.getElementById("etBlokAStartTijd").value);
     const blokAEind  = fromTimeInput(document.getElementById("etBlokAEindTijd").value);
     const blokBStart = fromTimeInput(document.getElementById("etBlokBStartTijd").value);
     const blokBEind  = fromTimeInput(document.getElementById("etBlokBEindTijd").value);
-    et.blokA = { label: { nl: blokANl, en: blokAEn || blokANl }, mainSize: parseInt(document.getElementById("etBlokAMainSize").value) || 1 };
-    et.blokB = { label: { nl: blokBNl, en: blokBEn || blokBNl }, mainSize: parseInt(document.getElementById("etBlokBMainSize").value) || 1 };
-    if (blokAStart) et.blokA.startTijd = blokAStart;
-    if (blokAEind)  et.blokA.eindTijd  = blokAEind;
-    if (blokBStart) et.blokB.startTijd = blokBStart;
-    if (blokBEind)  et.blokB.eindTijd  = blokBEind;
+    if (!blokAStart || !blokAEind || !blokBStart || !blokBEind) {
+      showToast(lang === "en" ? "⚠️ Enter start and end time (HH:MM) for both blocks" : "⚠️ Vul start- en eindtijd (UU:MM) in voor beide blokken");
+      return;
+    }
+    // Het label van een blok is de tijd zelf; er is geen aparte naam meer
+    const blokLabel = (st, ei) => { const l = `${st} – ${ei}`; return { nl: l, en: l }; };
+    et.blokA = { label: blokLabel(blokAStart, blokAEind), mainSize: parseInt(document.getElementById("etBlokAMainSize").value) || 1, startTijd: blokAStart, eindTijd: blokAEind };
+    et.blokB = { label: blokLabel(blokBStart, blokBEind), mainSize: parseInt(document.getElementById("etBlokBMainSize").value) || 1, startTijd: blokBStart, eindTijd: blokBEind };
+    // Tijd van de hele lijst: begin van blok A tot einde van blok B
+    et.startTijd = blokAStart;
+    et.eindTijd  = blokBEind;
     delete et.mainSize;
     delete et.reserveSize;
   } else if (sport === "padelblokken") {
