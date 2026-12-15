@@ -13,7 +13,7 @@
 <meta name="theme-color"        content="#c8410a" />
 <script>
   // Zonder ?event= (bv. de oude tinyurl.com/padel-inschrijven) openen we de lopende vrijdaglijst
-  // met de twee tijdblokken. De oude standaardlijst "vrijdagochtend" blijft bereikbaar via ?event=vrijdagochtend.
+  // met de twee tijdblokken. De oude lijst "vrijdagochtend" blijft bereikbaar via ?event=vrijdagochtend.
   (function () {
     var p = new URLSearchParams(location.search);
     if (!p.get("event")) {
@@ -1069,19 +1069,21 @@ const DAGNAMEN = {
   en: ["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"],
 };
 
-const DEFAULT_EVENT_TYPE = "vrijdagochtend";
+const DEFAULT_EVENT_TYPE = "vrijdagmorgen_2_blokken";
 // URL-param bepaalt welk event type getoond wordt: ?event=dinsdagavond
 const urlEventType = new URLSearchParams(location.search).get("event") || DEFAULT_EVENT_TYPE;
 
+// Noodstand: wordt alleen gebruikt zolang Firebase nog niet geladen is (of leeg is).
 const BUILTIN_EVENT_TYPE = {
-  id: "vrijdagochtend",
-  label: { nl: "Vrijdagochtend hussel", en: "Friday morning hussel" },
+  id: "vrijdagmorgen_2_blokken",
+  label: { nl: "Vrijdagmorgen 2 blokken", en: "Friday morning (2 blocks)" },
   dag: 5,
   startTijd: "9:00",
-  eindTijd: "10:30",
+  eindTijd: "12:00",
   verloopUur: 9,
-  mainSize: 20,
-  reserveSize: 4,
+  sport: "split",
+  blokA: { label: { nl: "9:00 – 10:30", en: "9:00 – 10:30" }, mainSize: 24, startTijd: "9:00",  eindTijd: "10:30" },
+  blokB: { label: { nl: "10:30 – 12:00", en: "10:30 – 12:00" }, mainSize: 12, startTijd: "10:30", eindTijd: "12:00" },
 };
 
 // Wordt gevuld vanuit Firebase (of gevoed met de ingebouwde default)

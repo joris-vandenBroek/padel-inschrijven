@@ -27,7 +27,7 @@ Everything is in one self-contained file: HTML, CSS custom properties, vanilla J
 
 ### Event types
 
-Each session is tied to an event type (e.g. `vrijdagochtend`, `dinsdag_losse_pols`). The active event type is determined by the `?event=` URL parameter; without it the default (`DEFAULT_EVENT_TYPE = "vrijdagochtend"`) is used.
+Each session is tied to an event type (e.g. `vrijdagochtend`, `dinsdag_losse_pols`). The active event type is determined by the `?event=` URL parameter; without it the default (`DEFAULT_EVENT_TYPE = "vrijdagmorgen_2_blokken"`) is used. The old type `vrijdagochtend` still exists in Firebase (12 old lists, reachable via `?event=vrijdagochtend`) but is no longer the default.
 
 Event type config lives in Firebase at `instellingen/eventTypes/<id>` and is mirrored in the in-memory `EVENT_TYPES` object. Fields per type:
 
