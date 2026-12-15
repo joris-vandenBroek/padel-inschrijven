@@ -1834,9 +1834,7 @@ function switchToDatum(datum, expectedEventType) {
   sessieListenerRef.on("value", snap => {
     const data = snap.val();
     if (!data) {
-      const isSplit = eventConfig.sport === "split";
-      const timeStart = (isSplit && eventConfig.blokA?.startTijd) ? eventConfig.blokA.startTijd : eventConfig.startTijd;
-      const timeEind  = (isSplit && eventConfig.blokB?.eindTijd)  ? eventConfig.blokB.eindTijd  : eventConfig.eindTijd;
+      const { start: timeStart, eind: timeEind } = lijstTijden(eventConfig);
       const time = `${timeStart} – ${timeEind} uur`;
       initialiseerSessie(datum, datumNaarTitel(datum), time, eventConfig.id);
     } else if (expectedEventType && data.eventType && data.eventType !== expectedEventType) {
@@ -2023,6 +2021,18 @@ function updateVerlopenState() {
 function tijdNaarMinuten(t) {
   const m = String(t || "").trim().match(/^(\d{1,2}):(\d{2})$/);
   return m ? parseInt(m[1], 10) * 60 + parseInt(m[2], 10) : null;
+}
+// Begin- en eindtijd van de hele lijst. Split: begin blok A t/m einde blok B.
+// Padelblokken: vroegste begin t/m laatste einde van padel blok 1, blok 2 en tennis.
+function lijstTijden(ec) {
+  if (ec.sport === "split" && ec.blokA?.startTijd && ec.blokB?.eindTijd) return { start: ec.blokA.startTijd, eind: ec.blokB.eindTijd };
+  if (ec.sport === "padelblokken" && ec.blokA?.startTijd && ec.blokB?.eindTijd && ec.tennis?.startTijd && ec.tennis?.eindTijd) {
+    const delen = [ec.blokA, ec.blokB, ec.tennis];
+    const vroegste = delen.reduce((m, d) => tijdNaarMinuten(d.startTijd) < tijdNaarMinuten(m.startTijd) ? d : m);
+    const laatste  = delen.reduce((m, d) => tijdNaarMinuten(d.eindTijd)  > tijdNaarMinuten(m.eindTijd)  ? d : m);
+    return { start: vroegste.startTijd, eind: laatste.eindTijd };
+  }
+  return { start: ec.startTijd, eind: ec.eindTijd };
 }
 
 // Aansluitende tijden (eind van de ene = start van de andere) overlappen niet.
@@ -3472,8 +3482,7 @@ function renderEventTypeLijst() {
     const maxTekst = et.sport === "split" ? `max ${et.blokA?.mainSize} + ${et.blokB?.mainSize}`
       : et.sport === "padelblokken" ? `max ${et.blokA?.mainSize} + ${et.blokB?.mainSize} padel, ${et.mainSize} tennis`
       : `max ${et.mainSize}`;
-    const etTijdStart = (et.sport === "split" && et.blokA?.startTijd) ? et.blokA.startTijd : et.startTijd;
-    const etTijdEind  = (et.sport === "split" && et.blokB?.eindTijd)  ? et.blokB.eindTijd  : et.eindTijd;
+    const { start: etTijdStart, eind: etTijdEind } = lijstTijden(et);
     naam.textContent = `${et.label[lang] || et.label.nl} · ${DAGNAMEN[lang][et.dag]} · ${etTijdStart}–${etTijdEind} · ${maxTekst}`;
     const bewerkBtn = document.createElement("button");
     bewerkBtn.textContent = "✎";
@@ -3517,12 +3526,13 @@ function toggleVerloopTip() {
 function toggleEtSportVelden() {
   const sport = document.getElementById("etSport").value;
   const split = sport === "split";
+  const tijdenAfgeleid = split || sport === "padelblokken";
   document.getElementById("etCapaciteitGrid").style.display = split ? "none" : "grid";
   document.getElementById("etSplitVelden").style.display = split ? "flex" : "none";
   // Bij split komen start en eind van de lijst uit blok A en blok B
-  document.getElementById("etStartWrap").style.display = split ? "none" : "";
-  document.getElementById("etEindWrap").style.display  = split ? "none" : "";
-  document.getElementById("etTijdenGrid").style.gridTemplateColumns = split ? "1fr" : "1fr 1fr 1fr";
+  document.getElementById("etStartWrap").style.display = tijdenAfgeleid ? "none" : "";
+  document.getElementById("etEindWrap").style.display  = tijdenAfgeleid ? "none" : "";
+  document.getElementById("etTijdenGrid").style.gridTemplateColumns = tijdenAfgeleid ? "1fr" : "1fr 1fr 1fr";
   document.getElementById("etPadelblokkenVelden").style.display = sport === "padelblokken" ? "flex" : "none";
 }
 
@@ -3594,7 +3604,7 @@ function slaEventTypeOp() {
 
   const startTijd = startRaw;
   const eindTijd  = eindRaw;
-  if (document.getElementById("etSport").value !== "split" && (!startTijd || !eindTijd)) {
+  if (!["split", "padelblokken"].includes(document.getElementById("etSport").value) && (!startTijd || !eindTijd)) {
     showToast(lang === "en" ? "⚠️ Enter start and end time as HH:MM (24h)" : "⚠️ Vul start- en eindtijd in als UU:MM (24 uur)");
     return;
   }
@@ -3648,6 +3658,10 @@ function slaEventTypeOp() {
     blokA.label.en = blokA.label.en || blokA.label.nl;
     blokB.label.en = blokB.label.en || blokB.label.nl;
     et.blokA = blokA; et.blokB = blokB; et.tennis = tennis;
+    // Tijd van de hele lijst volgt uit de blokken en tennis (vroegste begin, laatste einde)
+    const lijst = lijstTijden(et);
+    et.startTijd = lijst.start;
+    et.eindTijd  = lijst.eind;
   } else {
     delete et.blokA;
     delete et.blokB;
@@ -4177,9 +4191,7 @@ function nieuweLijstAanmaken() {
     document.getElementById("confirmOkBtn").onclick = () => {
       closeModal("confirmModal");
       eventConfig = EVENT_TYPES[typeId] || EVENT_TYPES[DEFAULT_EVENT_TYPE];
-      const _isSplit = eventConfig.sport === "split";
-      const _tStart = (_isSplit && eventConfig.blokA?.startTijd) ? eventConfig.blokA.startTijd : eventConfig.startTijd;
-      const _tEind  = (_isSplit && eventConfig.blokB?.eindTijd)  ? eventConfig.blokB.eindTijd  : eventConfig.eindTijd;
+      const { start: _tStart, eind: _tEind } = lijstTijden(eventConfig);
       const time = `${_tStart} – ${_tEind} uur`;
       initialiseerSessie(datum, title, time, eventConfig.id).then(aantalVd => {
         switchToDatum(datum);
