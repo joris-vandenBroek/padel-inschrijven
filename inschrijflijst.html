@@ -996,11 +996,12 @@
           </div>
         </div>
         <div>
-          <div style="font-size:11px;font-weight:600;color:var(--ink-light);margin-bottom:6px;">Tennis (aantallen: zie Max deelnemers/reserve hierboven)</div>
+          <div style="font-size:11px;font-weight:600;color:var(--ink-light);margin-bottom:6px;">Tennis</div>
           <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">
             <input id="etPbTennisStart" title="Tennis: starttijd" aria-label="Tennis: starttijd" type="text" inputmode="numeric" maxlength="5" autocomplete="off" placeholder="Start, bv. 20:00" style="width:100%;box-sizing:border-box;padding:10px 10px;border:2px solid var(--border);border-radius:10px;font-family:'DM Sans',sans-serif;font-size:14px;background:var(--bg);color:var(--ink);outline:none;" />
             <input id="etPbTennisEind" title="Tennis: eindtijd" aria-label="Tennis: eindtijd" type="text" inputmode="numeric" maxlength="5" autocomplete="off" placeholder="Eind, bv. 21:30" style="width:100%;box-sizing:border-box;padding:10px 10px;border:2px solid var(--border);border-radius:10px;font-family:'DM Sans',sans-serif;font-size:14px;background:var(--bg);color:var(--ink);outline:none;" />
           </div>
+          <div id="etPbTennisCap" style="margin-top:6px;"></div>
         </div>
       </div>
       <div id="etSplitVelden" style="display:none;flex-direction:column;gap:10px;margin-top:12px;">
@@ -3527,7 +3528,16 @@ function toggleEtSportVelden() {
   const sport = document.getElementById("etSport").value;
   const split = sport === "split";
   const tijdenAfgeleid = split || sport === "padelblokken";
-  document.getElementById("etCapaciteitGrid").style.display = split ? "none" : "grid";
+  // Bij padelblokken gelden max deelnemers/reserve alleen voor tennis: toon ze onder het tennisblok
+  const capGrid = document.getElementById("etCapaciteitGrid");
+  if (sport === "padelblokken") {
+    document.getElementById("etPbTennisCap").appendChild(capGrid);
+    capGrid.style.marginBottom = "0";
+  } else {
+    document.getElementById("etSport").parentNode.insertBefore(capGrid, document.getElementById("etSport"));
+    capGrid.style.marginBottom = "8px";
+  }
+  capGrid.style.display = split ? "none" : "grid";
   document.getElementById("etSplitVelden").style.display = split ? "flex" : "none";
   // Bij split komen start en eind van de lijst uit blok A en blok B
   document.getElementById("etStartWrap").style.display = tijdenAfgeleid ? "none" : "";
