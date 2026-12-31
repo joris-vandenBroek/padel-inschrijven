@@ -1,14 +1,14 @@
 ---
 name: backup-script-pattern
-description: "User's established 3-layer backup convention (GitHub + git bundle + robocopy mirror), used across Glassart and design, Duskie, and padel-inschrijven"
+description: "User's established 3-layer backup convention (GitHub + git bundle + robocopy mirror), used across Glassart and design, padel-inschrijven, knltb-autoboek and padel-automatisering"
 metadata: 
   node_type: memory
   type: user
   originSessionId: 89bceb6c-09d0-4e76-9d14-b864840c4ebf
-  modified: 2026-08-27T11:43:32.572Z
+  modified: 2026-12-09T13:30:08.356Z
 ---
 
-Across multiple projects (Glassart and design, Duskie, padel-inschrijven) the user has the
+Across multiple projects (Glassart and design, padel-inschrijven, knltb-autoboek, padel-automatisering) the user has the
 same `scripts/backup.ps1` convention for backing up a git project to their NAS
 (`\\192.168.1.21\Transmission\...`, drive-lettered as `L:` in an interactive session).
 Reuse this pattern whenever asked to add a backup script to a new project, rather than
@@ -50,15 +50,19 @@ always bundle-only, never mirrored.
   assumption.
 
 Reference implementations: `C:\Projecten\Glassart and design\scripts\backup.ps1`,
-`C:\Projecten\Duskie\scripts\backup.ps1`, `C:\Projecten\ETV-Volley\padel-inschrijven\scripts\backup.ps1`,
-`C:\Projecten\ETV-Volley\knltb-autoboek\scripts\backup.ps1`.
+`C:\Projecten\ETV-Volley\padel-inschrijven\scripts\backup.ps1`,
+`C:\Projecten\ETV-Volley\knltb-autoboek\scripts\backup.ps1`,
+`C:\Projecten\ETV-Volley\padel-automatisering\scripts\backup.ps1` (also excludes node_modules and the old
+unencrypted WhatsApp session dirs spike\auth and .wa-auth from the mirror).
 See also [[project_working_directory_moved]].
 
 **Scheduling:** each project gets its own Windows Scheduled Task named "<Project> back-up",
 daily at 17:30, `LogonType Interactive` / `RunLevel Limited` for user `broek01`,
 `MultipleInstances IgnoreNew`, `StartWhenAvailable` (catches up if the user wasn't logged
-in at 17:30), `ExecutionTimeLimit` 30 min. As of 2026-08-27 all four projects (Glassart,
-Duskie, padel-inschrijven, knltb-autoboek) have this task registered. When a new project
+in at 17:30), `ExecutionTimeLimit` 30 min. As of 2026-12-09 four projects (Glassart,
+padel-inschrijven, knltb-autoboek, padel-automatisering) have this task registered. The Duskie project no longer
+exists; its task was removed on 2026-12-09. Note: on 2026-12-07 and 2026-12-09 every run logged "NAS niet bereikbaar"
+(user was off the home network), so no real backup had run yet; a green exit code 0 only means the script stopped cleanly. When a new project
 gets a backup.ps1, register its scheduled task the same way rather than asking the user to
 do it manually — but confirm first, since registering a Scheduled Task is a standing/
 persistent configuration change.

@@ -19,7 +19,7 @@ also referenced by hostname as `\\MyCloudEX2Ultra\Transmission\...` in CLAUDE.md
 **Why:** the user copied the whole `L:\ETV-Volley` folder (this project plus a sibling
 `knltb-autoboek` project) to `C:\Projecten\ETV-Volley` and wants L: reserved as a
 network-drive backup target, matching the pattern already used in [[backup_script_pattern]]
-for the Glassart and design / Duskie projects.
+for the Glassart and design project (Duskie no longer exists).
 
 **How to apply:** if a Bash/PowerShell command's cwd ever defaults back to the L: path
 (observed to happen after tool calls reset the shell), explicitly `cd` to
